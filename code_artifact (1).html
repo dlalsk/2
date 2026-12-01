@@ -1,0 +1,3153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소리에서 악보까지: 아두이노 음계 인식 가상실험 탐구 앱</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Noto Sans KR + JetBrains Mono -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* 기본 타이포그래피 및 색상 토큰 */
+    :root {
+      --font-sans: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 커스텀 슬라이더 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #4f46e5;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #4338ca;
+    }
+
+    /* 가상 피아노 건반 스타일 */
+    .piano-container {
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .white-key {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 85%, #e2e8f0 100%);
+      border: 1px solid #cbd5e1;
+      border-bottom: 4px solid #94a3b8;
+      border-radius: 0 0 0.65rem 0.65rem;
+      transition: transform 0.06s ease, background 0.06s ease;
+      box-shadow: 0 3px 6px rgba(15, 23, 42, 0.07);
+    }
+
+    .white-key:hover {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+    }
+
+    .white-key.active {
+      background: linear-gradient(180deg, #e0e7ff 0%, #c7d2fe 100%);
+      border-bottom-width: 2px;
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 5px rgba(79, 70, 229, 0.25);
+    }
+
+    .black-key {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 80%, #0f172a 100%);
+      border: 1px solid #0f172a;
+      border-bottom: 4px solid #020617;
+      border-radius: 0 0 0.45rem 0.45rem;
+      transition: transform 0.06s ease, background 0.06s ease;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+      z-index: 20;
+    }
+
+    .black-key:hover {
+      background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+    }
+
+    .black-key.active {
+      background: linear-gradient(180deg, #4f46e5 0%, #3730a3 100%);
+      border-bottom-width: 2px;
+      transform: translateY(2px);
+    }
+
+    /* 캔버스 반응형 기본 */
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 단계 전환 부드러운 페이드 */
+    .step-page {
+      animation: fadeSlideIn 0.24s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* =====================================================================
+       A4 인쇄 및 PDF 저장 전용 스타일 (@media print)
+       ===================================================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+      }
+
+      body {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 10pt !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      #app-shell {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .print-section {
+        border: 1px solid #94a3b8 !important;
+        border-radius: 8px !important;
+        padding: 10px 12px !important;
+        margin-bottom: 10px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        background-color: #ffffff !important;
+      }
+
+      .print-table th,
+      .print-table td {
+        border: 1px solid #94a3b8 !important;
+        padding: 5px 8px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 비차단형 토스트 알림 컨테이너 (alert() 대체) -->
+  <div id="toast-container" class="no-print fixed bottom-20 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =======================================================================
+       1. 상단 고정 헤더 & 5단계 스텝 네비게이션 바 (화면 전용)
+       ======================================================================= -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-3 pb-2.5">
+      <!-- 상단 타이틀 & 학생 정보 동기화 바 -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                소리에서 악보까지: 아두이노 음계 인식 가상실험 탐구 앱
+              </h1>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                5단계 탐구 학습
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">중등 과학 · SW/AI 융합 탐구 가상실험실</p>
+          </div>
+        </div>
+
+        <!-- 전 페이지 동기화 학생 정보 입력 (학번, 이름) -->
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 self-start md:self-auto">
+          <span class="text-xs font-bold text-slate-500 whitespace-nowrap">탐구자 정보</span>
+          <div class="h-3.5 w-px bg-slate-300"></div>
+          <label for="global-student-id" class="sr-only">학번</label>
+          <input id="global-student-id" type="text" placeholder="학번 (예: 20315)"
+            class="w-28 sm:w-32 px-2 py-1 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500" />
+          <label for="global-student-name" class="sr-only">이름</label>
+          <input id="global-student-name" type="text" placeholder="이름 입력"
+            class="w-24 sm:w-28 px-2 py-1 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <!-- 5단계 스텝 네비게이션 바 -->
+      <nav aria-label="탐구 단계 이동" class="pt-2.5 overflow-x-auto">
+        <ol class="grid grid-cols-5 min-w-[640px] gap-1.5 sm:gap-2">
+          <li>
+            <button type="button" id="nav-step-1" onclick="goToStep(1)"
+              class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2 cursor-pointer">
+              <span class="step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0">1</span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold opacity-80">1단계: 개념 파악</div>
+                <div class="text-xs font-extrabold truncate">소리의 높낮이와 주파수</div>
+              </div>
+            </button>
+          </li>
+          <li>
+            <button type="button" id="nav-step-2" onclick="goToStep(2)"
+              class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2 cursor-pointer">
+              <span class="step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold opacity-80">2단계: 실험 설계</div>
+                <div class="text-xs font-extrabold truncate">아두이노 원리와 변인 통제</div>
+              </div>
+            </button>
+          </li>
+          <li>
+            <button type="button" id="nav-step-3" onclick="goToStep(3)"
+              class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2 cursor-pointer">
+              <span class="step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold opacity-80">3단계: 가상 실험</div>
+                <div class="text-xs font-extrabold truncate">실시간 FFT 분석 &amp; 악보</div>
+              </div>
+            </button>
+          </li>
+          <li>
+            <button type="button" id="nav-step-4" onclick="goToStep(4)"
+              class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2 cursor-pointer">
+              <span class="step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0">4</span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold opacity-80">4단계: 실험 결과</div>
+                <div class="text-xs font-extrabold truncate">조건별 데이터 비교 및 해석</div>
+              </div>
+            </button>
+          </li>
+          <li>
+            <button type="button" id="nav-step-5" onclick="goToStep(5)"
+              class="w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2 cursor-pointer">
+              <span class="step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0">5</span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold opacity-80">5단계: 고찰 및 보고서</div>
+                <div class="text-xs font-extrabold truncate">한계점 고찰 &amp; A4 출력</div>
+              </div>
+            </button>
+          </li>
+        </ol>
+      </nav>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       2. 메인 콘텐츠 영역 (5개 페이지 순차 전환)
+       ======================================================================= -->
+  <main id="app-shell" class="no-print flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- =====================================================================
+         PAGE 1: 개념 파악 (소리의 높낮이와 주파수)
+         ===================================================================== -->
+    <section id="page-1" class="step-page space-y-6">
+      <!-- 단계 안내 배너 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mb-1">
+            STEP 01 · 기초 과학 원리 탐구
+          </span>
+          <h2 class="text-xl font-extrabold text-slate-900">소리의 높낮이(음정)와 주파수(진동수)의 관계</h2>
+          <p class="text-sm text-slate-600 mt-1">
+            아두이노가 소리를 악보로 바꾸려면 먼저 소리의 높낮이를 숫자인 <strong>주파수(Hz)</strong>로 이해해야 합니다. 파형 실험기로 진동수와 진폭의 차이를 직접 확인해 봅시다.
+          </p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-600 shrink-0">
+          <div class="font-bold text-slate-800 mb-0.5">핵심 공식</div>
+          <div class="font-mono-num text-indigo-700 font-bold">주파수(Hz) = 1초당 진동 횟수</div>
+        </div>
+      </div>
+
+      <!-- 인터랙티브 음파 실험실 (Sound Wave Lab) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 좌측: 주파수 및 진폭 제어 패널 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-slate-900">음파 발생기 조작 패널</h3>
+              <button type="button" id="btn-wave-play" onclick="toggleWaveTone()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+                <svg id="icon-wave-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+                </svg>
+                <span id="text-wave-play">순수 음파 소리 켜기</span>
+              </button>
+            </div>
+
+            <!-- 주파수 슬라이더 -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+              <div class="flex justify-between items-baseline mb-2">
+                <label for="wave-freq-slider" class="text-xs font-extrabold text-slate-700">
+                  주파수 / 진동수 (소리의 높낮이)
+                </label>
+                <div class="text-right">
+                  <span id="wave-freq-display" class="text-lg font-extrabold font-mono-num text-indigo-600">261.6 Hz</span>
+                  <span id="wave-note-badge" class="ml-1.5 text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">가온 도 (C4)</span>
+                </div>
+              </div>
+              <input id="wave-freq-slider" type="range" min="130" max="1046" step="0.1" value="261.6" class="w-full" />
+              <div class="flex justify-between text-[11px] text-slate-400 font-mono-num mt-1">
+                <span>130 Hz (저음)</span>
+                <span>440 Hz (기준 라)</span>
+                <span>1046 Hz (고음)</span>
+              </div>
+            </div>
+
+            <!-- 기준 음계 빠른 프리셋 버튼 6종 -->
+            <div>
+              <span class="block text-xs font-bold text-slate-600 mb-2">기준 음계 바로 선택하기 (클릭 시 주파수 설정)</span>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button type="button" onclick="setWavePreset(130.8)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-slate-800">낮은 도 (C3)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">130.8 Hz</div>
+                </button>
+                <button type="button" onclick="setWavePreset(261.6)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-indigo-700">가온 도 (C4)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">261.6 Hz</div>
+                </button>
+                <button type="button" onclick="setWavePreset(329.6)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-slate-800">미 (E4)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">329.6 Hz</div>
+                </button>
+                <button type="button" onclick="setWavePreset(392.0)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-slate-800">솔 (G4)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">392.0 Hz</div>
+                </button>
+                <button type="button" onclick="setWavePreset(440.0)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-slate-800">라 (A4)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">440.0 Hz</div>
+                </button>
+                <button type="button" onclick="setWavePreset(523.3)"
+                  class="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition cursor-pointer">
+                  <div class="text-xs font-extrabold text-emerald-700">높은 도 (C5)</div>
+                  <div class="text-[11px] font-mono-num text-slate-500">523.3 Hz</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 진폭 (소리의 세기) 슬라이더 -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+              <div class="flex justify-between items-center mb-2">
+                <label for="wave-amp-slider" class="text-xs font-extrabold text-slate-700">
+                  진폭 / 음량 (소리의 세기)
+                </label>
+                <span id="wave-amp-display" class="text-sm font-extrabold font-mono-num text-emerald-600">60%</span>
+              </div>
+              <input id="wave-amp-slider" type="range" min="10" max="100" step="5" value="60" class="w-full" />
+              <p class="text-[11px] text-slate-500 mt-1.5">
+                진폭을 바꾸면 파형의 <strong>위아래 높이</strong>만 달라지고, 1초당 진동수(음정)는 변하지 않습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 실시간 오실로스코프 캔버스 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">실시간 음파 오실로스코프 (20ms 시간창 관찰)</h3>
+              <p class="text-xs text-slate-500">가로축: 시간(0 ~ 0.02초) / 세로축: 공기의 압력 진동(진폭)</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-mono-num">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-cyan-300 font-bold" id="osc-period-badge">주기 T: 3.82 ms</span>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 font-bold border border-indigo-200" id="osc-cycles-badge">20ms 내 파동: 5.2회</span>
+            </div>
+          </div>
+
+          <div id="oscilloscope-wrapper" class="w-full h-64 sm:h-72 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden relative">
+            <canvas id="oscilloscope-canvas"></canvas>
+          </div>
+
+          <!-- 관찰 포인트 요약 3카드 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+              <div class="text-xs font-extrabold text-indigo-700 mb-1">① 높은 소리 vs 낮은 소리</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                주파수(Hz)가 클수록 파동이 <strong>촘촘해지며</strong> 더 높은 음이 납니다.
+              </p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+              <div class="text-xs font-extrabold text-emerald-700 mb-1">② 큰 소리 vs 작은 소리</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                진폭이 클수록 파동의 <strong>위아래 진폭 높이</strong>가 커지며 큰 소리가 납니다.
+              </p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+              <div class="text-xs font-extrabold text-amber-700 mb-1">③ 한 옥타브의 법칙</div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                가온 도(261.6Hz)의 <strong>정확히 2배</strong>인 523.3Hz가 높은 도(C5)입니다.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 개념 확인 미니 퀴즈 (3문항) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">개념 확인 미니 퀴즈 (3문항)</h3>
+            <p class="text-xs text-slate-500">보기를 클릭하면 즉시 정답 여부와 과학적 해설을 확인할 수 있습니다.</p>
+          </div>
+          <span id="quiz-score-badge" class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono-num">
+            현재 점수: 0 / 3 정답
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="quiz-container">
+          <!-- Q1 -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-extrabold text-indigo-600">문항 1 · 주파수의 의미</span>
+              <h4 class="text-sm font-bold text-slate-900 mt-1 mb-3 leading-snug">
+                기준음 '라(A4)'의 주파수가 <strong>440 Hz</strong>라는 것은 무엇을 의미하나요?
+              </h4>
+              <div class="space-y-2" id="quiz-options-q1">
+                <button type="button" onclick="answerQuiz('q1', 0)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ① 소리가 1초 동안 440 m 이동한다.
+                </button>
+                <button type="button" onclick="answerQuiz('q1', 1)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ② 공기가 1초 동안 440번 진동한다.
+                </button>
+                <button type="button" onclick="answerQuiz('q1', 2)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ③ 소리의 크기가 440 dB이다.
+                </button>
+              </div>
+            </div>
+            <div id="quiz-feedback-q1" class="hidden mt-3 p-2.5 rounded-lg text-xs leading-relaxed"></div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-extrabold text-indigo-600">문항 2 · 진폭과 진동수 구별</span>
+              <h4 class="text-sm font-bold text-slate-900 mt-1 mb-3 leading-snug">
+                피아노에서 같은 '도(261.6Hz)' 건반을 더 <strong>세게(크게)</strong> 눌렀을 때 변하는 것은?
+              </h4>
+              <div class="space-y-2" id="quiz-options-q2">
+                <button type="button" onclick="answerQuiz('q2', 0)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ① 파동의 진폭(높이)만 커진다.
+                </button>
+                <button type="button" onclick="answerQuiz('q2', 1)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ② 주파수가 2배로 증가한다.
+                </button>
+                <button type="button" onclick="answerQuiz('q2', 2)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ③ 계이름이 '솔'로 바뀐다.
+                </button>
+              </div>
+            </div>
+            <div id="quiz-feedback-q2" class="hidden mt-3 p-2.5 rounded-lg text-xs leading-relaxed"></div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+            <div>
+              <span class="text-[11px] font-extrabold text-indigo-600">문항 3 · 옥타브와 주파수 비례</span>
+              <h4 class="text-sm font-bold text-slate-900 mt-1 mb-3 leading-snug">
+                가온 도(C4)가 약 <strong>261.6 Hz</strong>일 때, 한 옥타브 높은 도(C5)의 주파수는 약 몇 Hz인가요?
+              </h4>
+              <div class="space-y-2" id="quiz-options-q3">
+                <button type="button" onclick="answerQuiz('q3', 0)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ① 약 130.8 Hz (0.5배)
+                </button>
+                <button type="button" onclick="answerQuiz('q3', 1)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ② 약 361.6 Hz (+100 Hz)
+                </button>
+                <button type="button" onclick="answerQuiz('q3', 2)" class="quiz-btn w-full text-left text-xs p-2.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 transition cursor-pointer">
+                  ③ 약 523.3 Hz (2배)
+                </button>
+              </div>
+            </div>
+            <div id="quiz-feedback-q3" class="hidden mt-3 p-2.5 rounded-lg text-xs leading-relaxed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 2: 실험 설계 (아두이노 원리와 변인 통제)
+         ===================================================================== -->
+    <section id="page-2" class="step-page hidden space-y-6">
+      <!-- 단계 안내 배너 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <span class="inline-block text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mb-1">
+          STEP 02 · 시스템 설계 및 변인 통제
+        </span>
+        <h2 class="text-xl font-extrabold text-slate-900">아두이노 음계 인식 시스템 원리와 실험 설계</h2>
+        <p class="text-sm text-slate-600 mt-1">
+          실제 마이크 센서 실험에서 실시간 음표 출력이 어려웠던 원인을 시스템 구조로 분석하고, 가상실험에서 검증할 조작 변인·통제 변인·종속 변인과 가설을 설계합니다.
+        </p>
+      </div>
+
+      <!-- 4단계 시스템 아키텍처 탐색기 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">아두이노-PC 분업화 시스템 4단계 탐색기</h3>
+            <p class="text-xs text-slate-500">각 단계 카드를 클릭하여 실제 물리 실험의 한계와 가상실험의 해결 원리를 비교해 보세요.</p>
+          </div>
+          <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">단계를 클릭하여 상세 보기</span>
+        </div>
+
+        <!-- 4단계 파이프라인 카드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <button type="button" id="arch-card-1" onclick="selectArchStage(1)"
+            class="arch-card text-left p-4 rounded-xl border-2 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">1단계</span>
+              <span class="text-xs text-slate-400 font-mono-num">Input</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">소리 입력</div>
+            <div class="text-xs text-slate-500 mt-1">기준음 발생 / 마이크 센서</div>
+          </button>
+
+          <button type="button" id="arch-card-2" onclick="selectArchStage(2)"
+            class="arch-card text-left p-4 rounded-xl border-2 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">2단계</span>
+              <span class="text-xs text-slate-400 font-mono-num">Arduino FFT</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">아두이노 신호 처리</div>
+            <div class="text-xs text-slate-500 mt-1">샘플링 및 주파수(Hz) 추출</div>
+          </button>
+
+          <button type="button" id="arch-card-3" onclick="selectArchStage(3)"
+            class="arch-card text-left p-4 rounded-xl border-2 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">3단계</span>
+              <span class="text-xs text-slate-400 font-mono-num">Serial TX</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">시리얼 통신</div>
+            <div class="text-xs text-slate-500 mt-1">추출된 주파수 숫자 전송</div>
+          </button>
+
+          <button type="button" id="arch-card-4" onclick="selectArchStage(4)"
+            class="arch-card text-left p-4 rounded-xl border-2 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">4단계</span>
+              <span class="text-xs text-slate-400 font-mono-num">PC Render</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900">PC 시각화 출력</div>
+            <div class="text-xs text-slate-500 mt-1">계이름 판별 및 오선지 렌더링</div>
+          </button>
+        </div>
+
+        <!-- 선택된 단계의 실제 실험 한계 vs 가상실험 해결 비교 패널 -->
+        <div id="arch-detail-panel" class="rounded-xl bg-slate-50 border border-slate-200 p-4 sm:p-5">
+          <!-- JS로 렌더링됨 -->
+        </div>
+      </div>
+
+      <!-- 변인 통제 분류 활동 & 가설 설정 빌더 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 좌측: 변인 통제 분류기 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-base font-extrabold text-slate-900">탐구 변인 분류하기</h3>
+              <button type="button" onclick="checkVariables()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                변인 분류 정답 확인
+              </button>
+            </div>
+            <p class="text-xs text-slate-600 mb-4">
+              아래 6개의 실험 요소를 클릭한 뒤, 알맞은 변인 상자(<strong>조작 / 통제 / 종속 변인</strong>)를 눌러 배치해 보세요.
+            </p>
+
+            <!-- 미배치 변인 칩 풀 -->
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 mb-4">
+              <div class="text-[11px] font-bold text-slate-500 mb-2">실험 요소 목록 (클릭하여 선택 후 아래 상자에 넣기)</div>
+              <div id="var-pool" class="flex flex-wrap gap-2 min-h-[36px]"></div>
+            </div>
+
+            <!-- 3개 변인 바구니 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- 조작 변인 -->
+              <div onclick="assignSelectedVar('manipulated')"
+                class="rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 hover:bg-indigo-50 p-3 min-h-[135px] transition cursor-pointer">
+                <div class="text-xs font-extrabold text-indigo-800 mb-0.5">조작 변인 (2개)</div>
+                <div class="text-[11px] text-indigo-600 mb-2">실험에서 의도적으로 바꾸는 조건</div>
+                <div id="bucket-manipulated" class="space-y-1.5"></div>
+              </div>
+
+              <!-- 통제 변인 -->
+              <div onclick="assignSelectedVar('controlled')"
+                class="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-100 p-3 min-h-[135px] transition cursor-pointer">
+                <div class="text-xs font-extrabold text-slate-800 mb-0.5">통제 변인 (2개)</div>
+                <div class="text-[11px] text-slate-500 mb-2">일정하게 유지하는 조건</div>
+                <div id="bucket-controlled" class="space-y-1.5"></div>
+              </div>
+
+              <!-- 종속 변인 -->
+              <div onclick="assignSelectedVar('dependent')"
+                class="rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-50 p-3 min-h-[135px] transition cursor-pointer">
+                <div class="text-xs font-extrabold text-emerald-800 mb-0.5">종속 변인 (2개)</div>
+                <div class="text-[11px] text-emerald-600 mb-2">조작 변인에 따라 측정되는 결과</div>
+                <div id="bucket-dependent" class="space-y-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="var-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-medium"></div>
+        </div>
+
+        <!-- 우측: 과학적 가설 설정 빌더 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-extrabold text-indigo-600 uppercase tracking-wider">Hypothesis Builder</span>
+            <h3 class="text-base font-extrabold text-slate-900 mt-0.5 mb-2">나의 탐구 가설 세우기</h3>
+            <p class="text-xs text-slate-600 mb-4">
+              작성한 가설은 <strong>4단계(실험 결과 해석)</strong>와 <strong>5단계(최종 보고서)</strong>에 자동으로 연동됩니다.
+            </p>
+
+            <div class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-4 space-y-3 text-sm leading-relaxed text-slate-800">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold">만약</span>
+                <select id="hypo-var" class="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-300 text-xs sm:text-sm font-bold text-indigo-800 focus:outline-none">
+                  <option value="주변 소음 강도">주변 소음 강도</option>
+                  <option value="아두이노 샘플링 간격">아두이노 샘플링 간격</option>
+                </select>
+                <span class="font-bold">을(를) 증가시키면,</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold">음표 인식 정확도는</span>
+                <select id="hypo-dir" class="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-300 text-xs sm:text-sm font-bold text-rose-700 focus:outline-none">
+                  <option value="낮아질">낮아질</option>
+                  <option value="높아질">높아질</option>
+                  <option value="변하지 않을">변하지 않을</option>
+                </select>
+                <span class="font-bold">것이다.</span>
+              </div>
+
+              <div>
+                <label for="hypo-rationale" class="block text-xs font-extrabold text-slate-700 mb-1">
+                  왜냐하면 (과학적 이유 서술):
+                </label>
+                <textarea id="hypo-rationale" rows="4"
+                  placeholder="예: 주변 소음이 커지면 마이크에 잡음 주파수가 함께 섞여 들어가 아두이노가 원래 음의 최대 피크 주파수를 정확히 찾지 못하기 때문이다."
+                  class="w-full p-2.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>자동 저장됨</span>
+            <span class="font-semibold text-indigo-600">설계 완료 후 3단계 가상실험으로 이동 →</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 3: 가상 실험 (아두이노 FFT 분석 & 실시간 오선지 시뮬레이터)
+         ===================================================================== -->
+    <section id="page-3" class="step-page hidden space-y-5">
+      <!-- 상단 조건 프리셋 및 변인 조작 컨트롤 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <span class="inline-block text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mb-1">
+              STEP 03 · 통제된 가상실험 수행
+            </span>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">아두이노 FFT 주파수 분석 &amp; 실시간 오선지 시뮬레이터</h2>
+          </div>
+
+          <!-- 원클릭 실험 조건 프리셋 3종 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="preset-btn-A" onclick="applyLabPreset('A', 0, 0.10)"
+              class="preset-btn px-3 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer">
+              실험 A: 이상적 기준 (0% / 0.10s)
+            </button>
+            <button type="button" id="preset-btn-B" onclick="applyLabPreset('B', 55, 0.10)"
+              class="preset-btn px-3 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer">
+              실험 B: 주변 소음 (55% / 0.10s)
+            </button>
+            <button type="button" id="preset-btn-C" onclick="applyLabPreset('C', 0, 0.45)"
+              class="preset-btn px-3 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer">
+              실험 C: 연산 지연 (0% / 0.45s)
+            </button>
+          </div>
+        </div>
+
+        <!-- 조작 변인 슬라이더 2종 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="lab-noise-slider" class="text-xs font-extrabold text-slate-800">
+                조작 변인 1: 주변 소음 강도 (Noise Level)
+              </label>
+              <span id="lab-noise-label" class="text-xs font-extrabold font-mono-num px-2.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800">
+                0%
+              </span>
+            </div>
+            <input id="lab-noise-slider" type="range" min="0" max="100" step="5" value="0" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+              <span>0% (방음 스튜디오)</span>
+              <span>55% (일반 교실 소음)</span>
+              <span>100% (매우 시끄러움)</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+            <div class="flex justify-between items-center mb-1.5">
+              <label for="lab-sampling-slider" class="text-xs font-extrabold text-slate-800">
+                조작 변인 2: 아두이노 샘플링 간격 (연산 주기)
+              </label>
+              <span id="lab-sampling-label" class="text-xs font-extrabold font-mono-num px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                0.10s
+              </span>
+            </div>
+            <input id="lab-sampling-slider" type="range" min="0.05" max="0.50" step="0.05" value="0.10" class="w-full" />
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+              <span>0.05s (초고속)</span>
+              <span>0.25s (보통)</span>
+              <span>0.45s~0.50s (연산 병목 지연)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 실시간 5대 계측 카드 -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-slate-900 text-white rounded-xl p-3.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400 font-medium">입력 기준음</div>
+          <div id="tel-input-note" class="text-lg sm:text-xl font-extrabold text-white mt-1 truncate">대기 중</div>
+          <div id="tel-input-freq" class="text-[11px] font-mono-num text-slate-400 mt-0.5">표준 --.- Hz</div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-xl p-3.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400 font-medium">감지 주파수 (Hz)</div>
+          <div id="tel-detected-freq" class="text-lg sm:text-xl font-extrabold font-mono-num text-cyan-400 mt-1">--.- Hz</div>
+          <div id="tel-peak-db" class="text-[11px] font-mono-num text-slate-400 mt-0.5">피크 세기: -- dB</div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-xl p-3.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400 font-medium">판별 계이름</div>
+          <div id="tel-detected-note" class="text-lg sm:text-xl font-extrabold text-amber-300 mt-1">--</div>
+          <div id="tel-detected-sci" class="text-[11px] font-mono-num text-slate-400 mt-0.5">음계 변환 결과</div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-xl p-3.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400 font-medium">주파수 오차 (ΔHz)</div>
+          <div id="tel-error-hz" class="text-lg sm:text-xl font-extrabold font-mono-num text-emerald-400 mt-1">--.- Hz</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">|감지값 - 기준값|</div>
+        </div>
+
+        <div class="col-span-2 sm:col-span-1 bg-white rounded-xl p-3.5 border border-slate-200 flex flex-col justify-between">
+          <div class="text-[11px] text-slate-500 font-bold">현재 인식 상태</div>
+          <div class="my-1">
+            <span id="tel-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>신호 대기 중
+            </span>
+          </div>
+          <div id="tel-status-sub" class="text-[11px] text-slate-500">건반 또는 자동 연주 실행</div>
+        </div>
+      </div>
+
+      <!-- 중단 2열: 실시간 FFT 스펙트럼 막대 그래프 & 자동 오선지 악보 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- 좌측: FFT 주파수 스펙트럼 막대 그래프 (0 - 1000 Hz) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">실시간 FFT 스펙트럼 (0 ~ 1000 Hz)</h3>
+              <p class="text-[11px] text-slate-500">기본음 피크와 주변 소음 바닥(Noise Floor)의 변동을 관찰하세요.</p>
+            </div>
+            <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+              점선: 감지 임계값
+            </span>
+          </div>
+          <div id="fft-wrapper" class="w-full h-56 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex-1">
+            <canvas id="fft-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- 우측: 자동 오선지 악보 & 실험 결과 저장 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">자동 오선지 악보 출력 (높은음자리표)</h3>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] mt-0.5">
+                  <span class="inline-flex items-center gap-1 font-bold text-indigo-700">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-700"></span>정상 인식
+                  </span>
+                  <span class="inline-flex items-center gap-1 font-bold text-rose-600">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>소음 오인식(!)
+                  </span>
+                  <span class="inline-flex items-center gap-1 font-bold text-slate-500">
+                    <span class="w-2.5 h-2.5 rounded-full border border-dashed border-slate-500"></span>샘플링 누락(×)
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="clearLabStaff()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                  악보 지우기
+                </button>
+                <button type="button" onclick="saveCurrentTrialToResults()"
+                  class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer">
+                  현재 실험 결과 저장하기 (4단계로 보내기)
+                </button>
+              </div>
+            </div>
+
+            <!-- 오선지 캔버스 -->
+            <div id="staff-wrapper" class="w-full h-48 bg-amber-50/40 rounded-xl border border-slate-200 overflow-hidden">
+              <canvas id="staff-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- 실시간 측정 요약 & 저장된 실험 현황 바 -->
+          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div id="live-trial-summary" class="text-xs font-bold text-slate-700 font-mono-num">
+              기록된 음표: 0개 | 인식 정확도: --% | 평균 오차: --.- Hz
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]" id="saved-trials-badges">
+              <!-- JS로 A/B/C 저장 배지 렌더링 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단: 1옥타브 가상 피아노 & 학교종 7음 자동 연주 테스트 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">1옥타브 가상 피아노 건반 (C4 도 ~ C5 높은 도)</h3>
+            <p class="text-xs text-slate-500">
+              건반을 직접 누르거나 키보드(<span class="font-mono-num font-bold text-slate-700">A S D F G H J K</span>)로 연주할 수 있습니다.
+            </p>
+          </div>
+
+          <button type="button" id="btn-school-bell" onclick="toggleSchoolBellAutoPlay()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+            </svg>
+            <span id="text-school-bell">자동 연주 테스트 (학교종 멜로디 7음)</span>
+          </button>
+        </div>
+
+        <!-- 피아노 건반 UI -->
+        <div class="piano-container w-full h-40 sm:h-44 select-none pt-1">
+          <div class="grid grid-cols-8 gap-1 sm:gap-1.5 h-full w-full">
+            <button type="button" data-note="C4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">도</span>
+              <span class="text-[10px] font-mono-num text-slate-500">C4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">A</span>
+            </button>
+            <button type="button" data-note="D4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">레</span>
+              <span class="text-[10px] font-mono-num text-slate-500">D4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">S</span>
+            </button>
+            <button type="button" data-note="E4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">미</span>
+              <span class="text-[10px] font-mono-num text-slate-500">E4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">D</span>
+            </button>
+            <button type="button" data-note="F4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">파</span>
+              <span class="text-[10px] font-mono-num text-slate-500">F4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">F</span>
+            </button>
+            <button type="button" data-note="G4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">솔</span>
+              <span class="text-[10px] font-mono-num text-slate-500">G4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">G</span>
+            </button>
+            <button type="button" data-note="A4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">라</span>
+              <span class="text-[10px] font-mono-num text-slate-500">A4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">H</span>
+            </button>
+            <button type="button" data-note="B4" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">시</span>
+              <span class="text-[10px] font-mono-num text-slate-500">B4</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">J</span>
+            </button>
+            <button type="button" data-note="C5" class="white-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+              <span class="text-xs sm:text-sm font-extrabold text-slate-800">높은도</span>
+              <span class="text-[10px] font-mono-num text-slate-500">C5</span>
+              <span class="mt-0.5 text-[10px] font-mono-num px-1.5 bg-slate-100 rounded text-slate-500 border border-slate-200">K</span>
+            </button>
+          </div>
+
+          <!-- 검은 건반 -->
+          <button type="button" data-note="C#4" style="left: 8.5%; width: 8%;"
+            class="black-key absolute top-1 h-[56%] flex flex-col justify-end items-center pb-1.5 text-white cursor-pointer">
+            <span class="text-[10px] font-bold">도#</span>
+            <span class="text-[9px] font-mono-num text-slate-400">W</span>
+          </button>
+          <button type="button" data-note="D#4" style="left: 21%; width: 8%;"
+            class="black-key absolute top-1 h-[56%] flex flex-col justify-end items-center pb-1.5 text-white cursor-pointer">
+            <span class="text-[10px] font-bold">레#</span>
+            <span class="text-[9px] font-mono-num text-slate-400">E</span>
+          </button>
+          <button type="button" data-note="F#4" style="left: 46%; width: 8%;"
+            class="black-key absolute top-1 h-[56%] flex flex-col justify-end items-center pb-1.5 text-white cursor-pointer">
+            <span class="text-[10px] font-bold">파#</span>
+            <span class="text-[9px] font-mono-num text-slate-400">T</span>
+          </button>
+          <button type="button" data-note="G#4" style="left: 58.5%; width: 8%;"
+            class="black-key absolute top-1 h-[56%] flex flex-col justify-end items-center pb-1.5 text-white cursor-pointer">
+            <span class="text-[10px] font-bold">솔#</span>
+            <span class="text-[9px] font-mono-num text-slate-400">Y</span>
+          </button>
+          <button type="button" data-note="A#4" style="left: 71%; width: 8%;"
+            class="black-key absolute top-1 h-[56%] flex flex-col justify-end items-center pb-1.5 text-white cursor-pointer">
+            <span class="text-[10px] font-bold">라#</span>
+            <span class="text-[9px] font-mono-num text-slate-400">U</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 4: 실험 결과 파악 (조건별 데이터 비교 및 해석)
+         ===================================================================== -->
+    <section id="page-4" class="step-page hidden space-y-6">
+      <!-- 단계 안내 배너 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mb-1">
+            STEP 04 · 데이터 시각화 및 과학적 해석
+          </span>
+          <h2 class="text-xl font-extrabold text-slate-900">조건별 가상실험 결과 비교 및 데이터 해석</h2>
+          <p class="text-sm text-slate-600 mt-1">
+            3단계에서 저장한 실험 A, B, C의 인식 정확도와 주파수 오차를 표와 막대그래프로 비교하고, 2단계에서 세운 가설을 검증합니다.
+          </p>
+        </div>
+        <button type="button" onclick="loadSampleResultsData()"
+          class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-300 text-xs font-extrabold transition shrink-0 cursor-pointer">
+          예시 데이터 불러오기 (미실행 조건 보완)
+        </button>
+      </div>
+
+      <!-- 데이터 비교 표 & 막대 그래프 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 좌측: 자동 생성 데이터 비교 테이블 -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-extrabold text-slate-900">조건별 측정 데이터 비교표</h3>
+              <span class="text-xs text-slate-500">학교종 7음 기준 자동 집계</span>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">실험 조건</th>
+                    <th class="py-2.5 px-3">변수 설정</th>
+                    <th class="py-2.5 px-3 text-center">평균 오차</th>
+                    <th class="py-2.5 px-3 text-center">인식 정확도</th>
+                    <th class="py-2.5 px-3 text-center">상태 요약</th>
+                  </tr>
+                </thead>
+                <tbody id="results-table-body" class="divide-y divide-slate-200 bg-white">
+                  <!-- JS로 렌더링 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
+            <span>※ 직접 실험한 데이터는 <strong class="text-indigo-700">[직접 측정]</strong> 배지로 표시됩니다.</span>
+            <button type="button" onclick="goToStep(3)" class="text-indigo-600 font-bold hover:underline shrink-0 cursor-pointer">
+              ← 3단계로 돌아가 재실험하기
+            </button>
+          </div>
+        </div>
+
+        <!-- 우측: HTML5 Canvas 막대 그래프 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-base font-extrabold text-slate-900">실험 조건별 음표 인식 정확도(%) 비교</h3>
+            <p class="text-xs text-slate-500">이상적 환경 대비 소음 및 연산 지연 시 정확도 감소 폭 비교</p>
+          </div>
+          <div id="chart-wrapper" class="w-full h-60 bg-slate-50 rounded-xl border border-slate-200 overflow-hidden flex-1">
+            <canvas id="results-chart-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 가설 검증 및 구조화된 데이터 해석 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="border-b border-slate-100 pb-4">
+          <h3 class="text-base font-extrabold text-slate-900 mb-2">1. 나의 가설 확인 및 검증</h3>
+          <div id="page4-hypothesis-display" class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs sm:text-sm text-slate-800 leading-relaxed mb-3">
+            <!-- 2단계 가설 동기화 표시 -->
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-xs font-extrabold text-slate-700">실험 결과는 나의 가설과 일치하나요?</span>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-xs font-bold cursor-pointer">
+              <input type="radio" name="hypo-verify" value="가설 일치" class="text-emerald-600" />
+              <span>가설 일치</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 text-xs font-bold cursor-pointer">
+              <input type="radio" name="hypo-verify" value="부분 일치" class="text-amber-600" />
+              <span>부분 일치</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 text-xs font-bold cursor-pointer">
+              <input type="radio" name="hypo-verify" value="가설 불일치" class="text-rose-600" />
+              <span>가설 불일치</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="interp-noise" class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1.5">
+              2-1. 주변 소음 증가(실험 A → 실험 B)가 주파수 분석에 미친 영향
+            </label>
+            <textarea id="interp-noise" rows="4"
+              placeholder="예: 주변 소음이 55%로 증가하자 FFT 스펙트럼 그래프에 잡음 피크가 함께 솟아올라 감지 주파수 오차가 커지고, 오선지에 빨간색(!) 오인식 음표가 나타났다."
+              class="w-full p-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+          </div>
+
+          <div>
+            <label for="interp-sampling" class="block text-xs sm:text-sm font-extrabold text-slate-800 mb-1.5">
+              2-2. 샘플링 간격 증가(실험 A → 실험 C)가 실시간 출력에 미친 영향
+            </label>
+            <textarea id="interp-sampling" rows="4"
+              placeholder="예: 아두이노의 연산 주기가 0.45초로 길어지자 빠른 멜로디의 음표가 측정 주기 사이에 지나가 버려 오선지에 회색 점선(×)으로 누락되는 현상이 발생했다."
+              class="w-full p-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         PAGE 5: 고찰 및 보고서 (한계점 분석 & A4 활동지 출력)
+         ===================================================================== -->
+    <section id="page-5" class="step-page hidden space-y-6">
+      <!-- 상단 배너 & 인쇄 버튼 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full mb-1">
+            STEP 05 · 결론 도출 및 최종 탐구 보고서
+          </span>
+          <h2 class="text-xl font-extrabold text-slate-900">한계점 고찰 및 A4 탐구 보고서 출력</h2>
+          <p class="text-sm text-slate-600 mt-1">
+            가상실험을 통해 발견한 과학적·공학적 해결책을 정리하고, 1~5단계 전체 탐구 내용이 담긴 A4 보고서를 인쇄하거나 PDF로 저장하세요.
+          </p>
+        </div>
+
+        <button type="button" onclick="printFullReport()"
+          class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-md transition shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          전체 탐구 보고서 인쇄 / PDF 저장
+        </button>
+      </div>
+
+      <!-- 고찰 질문 2가지 & 자기 평가 체크리스트 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+          <div>
+            <label for="reflect-cause" class="block text-sm font-extrabold text-slate-900 mb-1.5">
+              고찰 1. 실제 아두이노 마이크 실험에서 실시간 음표 출력이 어려웠던 근본 원인
+            </label>
+            <p class="text-xs text-slate-500 mb-2">
+              오늘 수행한 가상실험(실험 B의 소음 간섭, 실험 C의 연산 지연) 결과와 연결하여 서술해 보세요.
+            </p>
+            <textarea id="reflect-cause" rows="4"
+              placeholder="예: 실제 환경에서는 교실의 배경 소음과 악기의 배음이 섞여 FFT 주파수 값이 계속 흔들리고(실험 B), 성능이 제한된 아두이노 혼자서 주파수 계산과 그래픽 출력을 동시에 처리하느라 연산 간격이 길어져 음표가 누락되기 때문이다(실험 C)."
+              class="w-full p-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+          </div>
+
+          <div>
+            <label for="reflect-improve" class="block text-sm font-extrabold text-slate-900 mb-1.5">
+              고찰 2. 아두이노 음계 인식 장치의 정확도와 실시간성을 높이기 위한 개선 아이디어
+            </label>
+            <p class="text-xs text-slate-500 mb-2">
+              적용하고 싶은 공학적 해결 칩을 선택한 뒤 구체적인 개선 방안을 작성해 보세요.
+            </p>
+
+            <!-- 선택형 개선 아이디어 칩 -->
+            <div class="flex flex-wrap gap-1.5 mb-2.5" id="improvement-chips-box">
+              <!-- JS로 렌더링 -->
+            </div>
+
+            <textarea id="reflect-improve" rows="4"
+              placeholder="예: 아두이노는 가벼운 FFT 주파수 숫자 추출만 담당하고 무거운 오선지 그래픽 렌더링은 PC가 담당하도록 시리얼 통신으로 역할을 분담하며, 이동 평균 필터와 임계값 설정을 통해 주변 소음을 걸러낸다."
+              class="w-full p-3 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <!-- 우측: 4항목 자기 평가 체크리스트 & 보고서 미리보기 요약 -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 class="text-base font-extrabold text-slate-900 mb-3">탐구 활동 자기 평가 체크리스트 (4항목)</h3>
+            <div class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="self-chk-0" class="self-chk mt-0.5 rounded text-indigo-600" />
+                <span>소리의 높낮이는 주파수(Hz)로, 소리의 세기는 진폭으로 구분하여 설명할 수 있다.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="self-chk-1" class="self-chk mt-0.5 rounded text-indigo-600" />
+                <span>가상실험에서 조작 변인(소음·샘플링 간격)과 통제 변인을 구분하여 설계했다.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="self-chk-2" class="self-chk mt-0.5 rounded text-indigo-600" />
+                <span>조건별 실험 결과를 표와 그래프로 비교하고 가설의 타당성을 검증했다.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="self-chk-3" class="self-chk mt-0.5 rounded text-indigo-600" />
+                <span>실제 하드웨어 실험의 한계점을 분석하고 시스템 개선 아이디어를 제시했다.</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 보고서 수록 현황 요약 카드 -->
+          <div class="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-5">
+            <h3 class="text-sm font-extrabold text-indigo-950 mb-2">A4 최종 탐구 보고서 수록 항목 확인</h3>
+            <ul id="report-readiness-list" class="space-y-1.5 text-xs text-slate-700">
+              <!-- JS로 실시간 상태 표시 -->
+            </ul>
+            <button type="button" onclick="printFullReport()"
+              class="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer">
+              지금 A4 탐구 보고서 인쇄 / PDF 저장하기
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =======================================================================
+       3. 하단 고정 단계 이동 버튼 바 (이전 단계 / 다음 단계)
+       ======================================================================= -->
+  <footer class="no-print bg-white border-t border-slate-200 sticky bottom-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <button type="button" id="btn-prev-step" onclick="prevStep()"
+        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+        <span>← 이전 단계</span>
+      </button>
+
+      <div class="text-xs font-bold text-slate-500 font-mono-num" id="footer-step-indicator">
+        1 / 5 단계 진행 중
+      </div>
+
+      <button type="button" id="btn-next-step" onclick="nextStep()"
+        class="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer">
+        <span id="text-next-step">다음 단계: 실험 설계 →</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- =======================================================================
+       4. A4 인쇄 / PDF 저장 전용 통합 탐구 보고서 레이아웃 (인쇄 시에만 표시)
+       ======================================================================= -->
+  <div id="print-report-container" class="print-only hidden max-w-4xl mx-auto p-4 text-slate-900">
+    <!-- JS printFullReport() 호출 시 최신 상태 데이터로 동적 구성됨 -->
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 핵심 데이터 상수 및 5단계 상태 모델 정의
+     * =========================================================================
+     */
+    const STEP_TITLES = {
+      1: '개념 파악',
+      2: '실험 설계',
+      3: '가상 실험',
+      4: '실험 결과',
+      5: '고찰 및 보고서'
+    };
+
+    const NOTES_1OCTAVE = [
+      { id: 'C4',  kor: '도',     freq: 261.63, midi: 60, step: 0, sharp: false, key: 'a' },
+      { id: 'C#4', kor: '도#',    freq: 277.18, midi: 61, step: 0, sharp: true,  key: 'w' },
+      { id: 'D4',  kor: '레',     freq: 293.66, midi: 62, step: 1, sharp: false, key: 's' },
+      { id: 'D#4', kor: '레#',    freq: 311.13, midi: 63, step: 1, sharp: true,  key: 'e' },
+      { id: 'E4',  kor: '미',     freq: 329.63, midi: 64, step: 2, sharp: false, key: 'd' },
+      { id: 'F4',  kor: '파',     freq: 349.23, midi: 65, step: 3, sharp: false, key: 'f' },
+      { id: 'F#4', kor: '파#',    freq: 369.99, midi: 66, step: 3, sharp: true,  key: 't' },
+      { id: 'G4',  kor: '솔',     freq: 392.00, midi: 67, step: 4, sharp: false, key: 'g' },
+      { id: 'G#4', kor: '솔#',    freq: 415.30, midi: 68, step: 4, sharp: true,  key: 'y' },
+      { id: 'A4',  kor: '라',     freq: 440.00, midi: 69, step: 5, sharp: false, key: 'h' },
+      { id: 'A#4', kor: '라#',    freq: 466.16, midi: 70, step: 5, sharp: true,  key: 'u' },
+      { id: 'B4',  kor: '시',     freq: 493.88, midi: 71, step: 6, sharp: false, key: 'j' },
+      { id: 'C5',  kor: '높은도', freq: 523.25, midi: 72, step: 7, sharp: false, key: 'k' }
+    ];
+
+    const NOTE_MAP_ID = Object.fromEntries(NOTES_1OCTAVE.map(n => [n.id, n]));
+    const NOTE_MAP_KEY = Object.fromEntries(NOTES_1OCTAVE.map(n => [n.key, n]));
+
+    // 학교종 멜로디 7음 (솔-솔-라-라-솔-솔-미)
+    const SCHOOL_BELL_NOTES = ['G4', 'G4', 'A4', 'A4', 'G4', 'G4', 'E4'];
+
+    // 1단계 퀴즈 정답 및 해설
+    const QUIZ_META = {
+      q1: {
+        answer: 1,
+        explanation: '주파수(Hz)는 1초 동안 파동이 진동하는 횟수입니다. 440 Hz는 1초에 440번 진동하는 소리입니다.'
+      },
+      q2: {
+        answer: 0,
+        explanation: '소리의 세기(크기)는 파동의 진폭에 비례합니다. 같은 음높이를 크게 치면 진폭만 커지고 주파수는 같습니다.'
+      },
+      q3: {
+        answer: 2,
+        explanation: '한 옥타브 높은 음은 원래 음보다 주파수가 정확히 2배 높습니다(261.6 Hz × 2 ≈ 523.3 Hz).'
+      }
+    };
+
+    // 2단계 아키텍처 4단계 상세 설명
+    const ARCH_STAGES = {
+      1: {
+        title: '1단계: 소리 입력 (기준음 발생기 vs 실제 마이크 센서)',
+        realLimit: '실제 교실 환경에서는 말소리, 발소리, 악기의 배음(Harmonics)과 공간 울림이 마이크에 함께 들어와 원음의 주파수가 왜곡됩니다.',
+        virtualSolution: '가상실험에서는 순수 정현파 기준음(C4~C5)을 입력 소스로 사용하고, 주변 소음 강도(0~100%)를 정밀하게 조절하여 소음의 영향을 분리 검증합니다.'
+      },
+      2: {
+        title: '2단계: 아두이노 신호 처리 (샘플링 및 FFT 주파수 추출)',
+        realLimit: '아두이노 우노(16MHz 클럭, 2KB 메모리)는 고속 푸리에 변환(FFT) 연산 속도가 느려 샘플링 간격이 길어지면 빠른 음표를 놓칩니다.',
+        virtualSolution: '가상실험에서는 아두이노 샘플링 간격(0.05s~0.50s)을 직접 조작하여 연산 병목이 발생할 때 음표가 누락되는 임계점을 실험으로 확인합니다.'
+      },
+      3: {
+        title: '3단계: 시리얼 통신 (USB 케이블을 통한 주파수 숫자 전송)',
+        realLimit: '아두이노가 오디오 파형 전체 데이터나 그래픽 명령을 전송하려 하면 통신 대역폭이 부족해 심각한 지연이 발생합니다.',
+        virtualSolution: '아두이노는 추출한 핵심 주파수 숫자(예: 392.0)만 시리얼 통신으로 전송하여 통신 지연을 최소화하는 분업화 구조를 적용합니다.'
+      },
+      4: {
+        title: '4단계: PC 시각화 출력 (주파수→계이름 변환 및 오선지 렌더링)',
+        realLimit: '아두이노 혼자서 작은 OLED 화면에 오선지와 음표를 실시간으로 그리면 메모리 부족과 화면 깜빡임이 발생합니다.',
+        virtualSolution: '연산 성능이 뛰어난 PC가 주파수 숫자를 받아 평균율 공식으로 계이름을 판별하고 높은음자리표 오선지 위에 매끄럽게 악보를 그립니다.'
+      }
+    };
+
+    // 2단계 변인 분류 아이템
+    const VARIABLE_ITEMS = [
+      { id: 'v_noise',    label: '주변 소음 강도 (%)',       correct: 'manipulated' },
+      { id: 'v_sampling', label: '아두이노 샘플링 간격 (s)', correct: 'manipulated' },
+      { id: 'v_ref_freq', label: '기준음 표준 주파수 (Hz)',  correct: 'controlled' },
+      { id: 'v_tempo',    label: '멜로디 연주 템포',         correct: 'controlled' },
+      { id: 'v_err_hz',   label: '감지 주파수 오차 (ΔHz)',   correct: 'dependent' },
+      { id: 'v_accuracy', label: '음표 인식 정확도 (%)',     correct: 'dependent' }
+    ];
+
+    // 5단계 개선 아이디어 칩
+    const IMPROVEMENT_CHIPS = [
+      '이동 평균 / 노이즈 필터 적용',
+      '아두이노-PC 역할 분담(시리얼 통신)',
+      '지향성·차음 마이크 사용',
+      'FFT 샘플링 주기 최적화',
+      '신호 감지 임계값(Threshold) 보정'
+    ];
+
+    // 전역 탐구 상태 객체
+    let appState = {
+      currentStep: 1,
+      studentId: '',
+      studentName: '',
+      quizAnswers: { q1: null, q2: null, q3: null },
+      selectedArchStage: 1,
+      selectedVarChipId: null,
+      varAssignments: {}, // { varId: 'manipulated' | 'controlled' | 'dependent' }
+      hypothesis: {
+        variable: '주변 소음 강도',
+        direction: '낮아질',
+        rationale: ''
+      },
+      lab: {
+        preset: 'A',
+        noiseLevel: 0,
+        samplingInterval: 0.10
+      },
+      savedTrials: {
+        A: null,
+        B: null,
+        C: null
+      },
+      latestStaffDataUrl: '',
+      page4: {
+        verify: '',
+        interpNoise: '',
+        interpSampling: ''
+      },
+      page5: {
+        reflectCause: '',
+        selectedChips: [],
+        reflectImprove: '',
+        checklist: [false, false, false, false]
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 2. 페이지 전환 및 상태 저장/복원 로직
+     * =========================================================================
+     */
+    function goToStep(stepNum) {
+      if (stepNum < 1 || stepNum > 5) return;
+
+      // 페이지 이동 시 재생 중인 오디오 정지
+      stopWaveTone();
+      stopSchoolBellAutoPlay();
+      stopPianoVoice(true);
+
+      appState.currentStep = stepNum;
+      saveAppState();
+
+      // 모든 페이지 숨기고 활성 페이지 표시
+      for (let i = 1; i <= 5; i++) {
+        const pageEl = document.getElementById(`page-${i}`);
+        const navBtn = document.getElementById(`nav-step-${i}`);
+        const badge = navBtn.querySelector('.step-badge');
+
+        if (i === stepNum) {
+          pageEl.classList.remove('hidden');
+          navBtn.className = 'w-full text-left px-2.5 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/80 text-indigo-950 transition flex items-center gap-2 cursor-pointer shadow-xs';
+          badge.className = 'step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 bg-indigo-600 text-white';
+        } else {
+          pageEl.classList.add('hidden');
+          navBtn.className = 'w-full text-left px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition flex items-center gap-2 cursor-pointer';
+          badge.className = 'step-badge w-6 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center shrink-0 bg-slate-200 text-slate-700';
+        }
+      }
+
+      // 하단 이전/다음 버튼 업데이트
+      const btnPrev = document.getElementById('btn-prev-step');
+      const btnNext = document.getElementById('btn-next-step');
+      const textNext = document.getElementById('text-next-step');
+      const indicator = document.getElementById('footer-step-indicator');
+
+      btnPrev.disabled = (stepNum === 1);
+      indicator.textContent = `${stepNum} / 5 단계 진행 중 (${STEP_TITLES[stepNum]})`;
+
+      if (stepNum < 5) {
+        textNext.textContent = `다음 단계: ${STEP_TITLES[stepNum + 1]} →`;
+        btnNext.className = 'inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer';
+      } else {
+        textNext.textContent = '전체 탐구 보고서 인쇄 / PDF 저장';
+        btnNext.className = 'inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer';
+      }
+
+      // 단계별 캔버스 및 UI 동기화
+      setTimeout(() => {
+        if (stepNum === 1) {
+          drawOscilloscope();
+        } else if (stepNum === 3) {
+          drawLabStaff();
+          drawFftCanvas(null);
+        } else if (stepNum === 4) {
+          renderPage4Results();
+        } else if (stepNum === 5) {
+          renderPage5Summary();
+        }
+      }, 30);
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function prevStep() {
+      if (appState.currentStep > 1) {
+        goToStep(appState.currentStep - 1);
+      }
+    }
+
+    function nextStep() {
+      if (appState.currentStep < 5) {
+        goToStep(appState.currentStep + 1);
+      } else {
+        printFullReport();
+      }
+    }
+
+    function saveAppState() {
+      try {
+        localStorage.setItem('arduino_steam_5step_v1', JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem('arduino_steam_5step_v1');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        appState = {
+          ...appState,
+          ...parsed,
+          quizAnswers: { ...appState.quizAnswers, ...(parsed.quizAnswers || {}) },
+          hypothesis: { ...appState.hypothesis, ...(parsed.hypothesis || {}) },
+          lab: { ...appState.lab, ...(parsed.lab || {}) },
+          savedTrials: { ...appState.savedTrials, ...(parsed.savedTrials || {}) },
+          page4: { ...appState.page4, ...(parsed.page4 || {}) },
+          page5: { ...appState.page5, ...(parsed.page5 || {}) }
+        };
+      } catch (e) {}
+    }
+
+    /**
+     * =========================================================================
+     * 3. PAGE 1: 음파 오실로스코프 실험실 & 개념 미니 퀴즈
+     * =========================================================================
+     */
+    let waveAudioCtx = null;
+    let waveOsc = null;
+    let waveGain = null;
+    let isWavePlaying = false;
+    let waveFreq = 261.6;
+    let waveAmp = 60;
+    let wavePhase = 0;
+
+    function toggleWaveTone() {
+      if (isWavePlaying) {
+        stopWaveTone();
+      } else {
+        startWaveTone();
+      }
+    }
+
+    function startWaveTone() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!waveAudioCtx) {
+        waveAudioCtx = new AudioContextClass();
+      }
+      if (waveAudioCtx.state === 'suspended') {
+        waveAudioCtx.resume();
+      }
+
+      stopWaveTone();
+
+      const now = waveAudioCtx.currentTime;
+      waveOsc = waveAudioCtx.createOscillator();
+      waveGain = waveAudioCtx.createGain();
+
+      waveOsc.type = 'sine';
+      waveOsc.frequency.setValueAtTime(waveFreq, now);
+
+      const targetGain = (waveAmp / 100) * 0.25;
+      waveGain.gain.setValueAtTime(0.0001, now);
+      waveGain.gain.exponentialRampToValueAtTime(Math.max(0.01, targetGain), now + 0.03);
+
+      waveOsc.connect(waveGain);
+      waveGain.connect(waveAudioCtx.destination);
+      waveOsc.start(now);
+
+      isWavePlaying = true;
+      const btn = document.getElementById('btn-wave-play');
+      const txt = document.getElementById('text-wave-play');
+      btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+      btn.classList.add('bg-rose-600', 'hover:bg-rose-700');
+      txt.textContent = '순수 음파 소리 끄기';
+    }
+
+    function stopWaveTone() {
+      if (waveOsc && waveAudioCtx) {
+        const now = waveAudioCtx.currentTime;
+        try {
+          waveGain.gain.cancelScheduledValues(now);
+          waveGain.gain.setTargetAtTime(0.0001, now, 0.02);
+          waveOsc.stop(now + 0.06);
+        } catch (e) {}
+      }
+      waveOsc = null;
+      waveGain = null;
+      isWavePlaying = false;
+
+      const btn = document.getElementById('btn-wave-play');
+      const txt = document.getElementById('text-wave-play');
+      if (btn && txt) {
+        btn.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+        btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+        txt.textContent = '순수 음파 소리 켜기';
+      }
+    }
+
+    function setWavePreset(freqVal) {
+      waveFreq = freqVal;
+      const slider = document.getElementById('wave-freq-slider');
+      slider.value = freqVal;
+      updateWaveReadouts();
+      if (waveOsc && waveAudioCtx) {
+        waveOsc.frequency.setTargetAtTime(waveFreq, waveAudioCtx.currentTime, 0.015);
+      }
+      drawOscilloscope();
+    }
+
+    function getNearestPitchLabel(freq) {
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      const names = ['도(C)', '도#(C#)', '레(D)', '레#(D#)', '미(E)', '파(F)', '파#(F#)', '솔(G)', '솔#(G#)', '라(A)', '라#(A#)', '시(B)'];
+      const noteName = names[((midi % 12) + 12) % 12];
+      const octave = Math.floor(midi / 12) - 1;
+      return `${noteName.replace('(', `${octave}(`)}`;
+    }
+
+    function updateWaveReadouts() {
+      document.getElementById('wave-freq-display').textContent = `${waveFreq.toFixed(1)} Hz`;
+      document.getElementById('wave-note-badge').textContent = getNearestPitchLabel(waveFreq);
+      document.getElementById('wave-amp-display').textContent = `${waveAmp}%`;
+
+      const periodMs = (1000 / waveFreq).toFixed(2);
+      const cyclesIn20ms = (waveFreq * 0.02).toFixed(1);
+      document.getElementById('osc-period-badge').textContent = `주기 T: ${periodMs} ms`;
+      document.getElementById('osc-cycles-badge').textContent = `20ms 내 파동: ${cyclesIn20ms}회`;
+    }
+
+    function drawOscilloscope() {
+      const canvas = document.getElementById('oscilloscope-canvas');
+      const wrapper = document.getElementById('oscilloscope-wrapper');
+      if (!canvas || !wrapper || appState.currentStep !== 1) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padL = 38;
+      const padR = 16;
+      const padT = 18;
+      const padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const midY = padT + plotH / 2;
+
+      // 배경
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      // 시간축 격자 (0ms ~ 20ms, 5ms 간격)
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let ms = 0; ms <= 20; ms += 5) {
+        const x = padL + (ms / 20) * plotW;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${ms}ms`, x, h - 8);
+      }
+
+      // 중심 평형선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, midY);
+      ctx.lineTo(padL + plotW, midY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Y축 라벨
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.fillText('+진폭', padL - 5, padT + 8);
+      ctx.fillText('0', padL - 5, midY + 3);
+      ctx.fillText('-진폭', padL - 5, padT + plotH);
+
+      // 정현파 파형 그리기 (20ms = 0.02초 동안 waveFreq * 0.02 사이클)
+      const maxAmpPx = (plotH * 0.44) * (waveAmp / 100);
+      const totalCycles = waveFreq * 0.02;
+
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px++) {
+        const ratio = px / plotW;
+        const angle = ratio * totalCycles * Math.PI * 2 - wavePhase;
+        const y = midY - Math.sin(angle) * maxAmpPx;
+        if (px === 0) ctx.moveTo(padL + px, y);
+        else ctx.lineTo(padL + px, y);
+      }
+      ctx.strokeStyle = isWavePlaying ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 1주기(T) 표시 구간 가이드 (좌측 첫 번째 파장)
+      const oneCycleW = plotW / totalCycles;
+      if (oneCycleW <= plotW * 0.85) {
+        const bracketY = padT + 8;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(padL, bracketY);
+        ctx.lineTo(padL + oneCycleW, bracketY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('1주기(T)', padL + 2, bracketY - 2);
+      }
+
+      ctx.restore();
+    }
+
+    // 퀴즈 응답 처리
+    function answerQuiz(qKey, choiceIdx) {
+      appState.quizAnswers[qKey] = choiceIdx;
+      saveAppState();
+      renderQuizState();
+    }
+
+    function renderQuizState() {
+      let correctCount = 0;
+
+      ['q1', 'q2', 'q3'].forEach(qKey => {
+        const selected = appState.quizAnswers[qKey];
+        const meta = QUIZ_META[qKey];
+        const optionsBox = document.getElementById(`quiz-options-${qKey}`);
+        const fbBox = document.getElementById(`quiz-feedback-${qKey}`);
+        if (!optionsBox || !fbBox) return;
+
+        const buttons = optionsBox.querySelectorAll('.quiz-btn');
+        buttons.forEach((btn, idx) => {
+          btn.className = 'quiz-btn w-full text-left text-xs p-2.5 rounded-lg border transition cursor-pointer ';
+          if (selected === null) {
+            btn.className += 'bg-white border-slate-200 hover:border-indigo-400 text-slate-700';
+          } else if (idx === meta.answer) {
+            btn.className += 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold';
+          } else if (idx === selected && selected !== meta.answer) {
+            btn.className += 'bg-rose-50 border-rose-500 text-rose-900 font-bold';
+          } else {
+            btn.className += 'bg-white border-slate-200 text-slate-400';
+          }
+        });
+
+        if (selected !== null) {
+          fbBox.classList.remove('hidden');
+          if (selected === meta.answer) {
+            correctCount++;
+            fbBox.className = 'mt-3 p-2.5 rounded-lg text-xs leading-relaxed bg-emerald-50 text-emerald-900 border border-emerald-200';
+            fbBox.innerHTML = `<strong>정답입니다!</strong> ${meta.explanation}`;
+          } else {
+            fbBox.className = 'mt-3 p-2.5 rounded-lg text-xs leading-relaxed bg-rose-50 text-rose-900 border border-rose-200';
+            fbBox.innerHTML = `<strong>다시 생각해 보세요.</strong> ${meta.explanation}`;
+          }
+        } else {
+          fbBox.classList.add('hidden');
+        }
+      });
+
+      const scoreBadge = document.getElementById('quiz-score-badge');
+      if (scoreBadge) {
+        scoreBadge.textContent = `현재 점수: ${correctCount} / 3 정답`;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. PAGE 2: 시스템 아키텍처 탐색기 & 변인 통제 분류기
+     * =========================================================================
+     */
+    function selectArchStage(stageNum) {
+      appState.selectedArchStage = stageNum;
+      saveAppState();
+
+      for (let i = 1; i <= 4; i++) {
+        const card = document.getElementById(`arch-card-${i}`);
+        if (!card) continue;
+        if (i === stageNum) {
+          card.className = 'arch-card text-left p-4 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 shadow-xs transition cursor-pointer';
+        } else {
+          card.className = 'arch-card text-left p-4 rounded-xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition cursor-pointer';
+        }
+      }
+
+      const info = ARCH_STAGES[stageNum];
+      const panel = document.getElementById('arch-detail-panel');
+      if (panel && info) {
+        panel.innerHTML = `
+          <div class="text-sm font-extrabold text-slate-900 mb-3">${info.title}</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-white rounded-xl p-3.5 border border-rose-200">
+              <div class="text-xs font-extrabold text-rose-700 mb-1">실제 물리 실험에서 겪는 어려움</div>
+              <p class="text-xs text-slate-700 leading-relaxed">${info.realLimit}</p>
+            </div>
+            <div class="bg-white rounded-xl p-3.5 border border-emerald-200">
+              <div class="text-xs font-extrabold text-emerald-700 mb-1">가상실험 설계에서의 해결 원리</div>
+              <p class="text-xs text-slate-700 leading-relaxed">${info.virtualSolution}</p>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderVariableSorter() {
+      const poolEl = document.getElementById('var-pool');
+      const bManip = document.getElementById('bucket-manipulated');
+      const bContr = document.getElementById('bucket-controlled');
+      const bDepen = document.getElementById('bucket-dependent');
+      if (!poolEl || !bManip || !bContr || !bDepen) return;
+
+      poolEl.innerHTML = '';
+      bManip.innerHTML = '';
+      bContr.innerHTML = '';
+      bDepen.innerHTML = '';
+
+      VARIABLE_ITEMS.forEach(item => {
+        const assigned = appState.varAssignments[item.id];
+        const isSelected = (appState.selectedVarChipId === item.id);
+
+        if (!assigned) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSelected
+            ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-300 cursor-pointer'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-indigo-50 text-slate-800 border border-slate-300 cursor-pointer';
+          btn.textContent = item.label;
+          btn.onclick = () => {
+            appState.selectedVarChipId = (appState.selectedVarChipId === item.id) ? null : item.id;
+            renderVariableSorter();
+          };
+          poolEl.appendChild(btn);
+        } else {
+          const tag = document.createElement('div');
+          tag.className = 'flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 shadow-2xs';
+          tag.innerHTML = `
+            <span class="truncate">${item.label}</span>
+            <button type="button" aria-label="제거" class="text-slate-400 hover:text-rose-600 font-extrabold px-1 cursor-pointer">×</button>
+          `;
+          tag.querySelector('button').onclick = e => {
+            e.stopPropagation();
+            delete appState.varAssignments[item.id];
+            saveAppState();
+            renderVariableSorter();
+          };
+
+          if (assigned === 'manipulated') bManip.appendChild(tag);
+          else if (assigned === 'controlled') bContr.appendChild(tag);
+          else if (assigned === 'dependent') bDepen.appendChild(tag);
+        }
+      });
+
+      if (poolEl.children.length === 0) {
+        poolEl.innerHTML = '<span class="text-xs text-emerald-700 font-bold">모든 실험 요소가 배치되었습니다! [변인 분류 정답 확인]을 눌러보세요.</span>';
+      }
+    }
+
+    function assignSelectedVar(bucketKey) {
+      if (!appState.selectedVarChipId) {
+        showToast('먼저 위 목록에서 실험 요소 칩을 하나 클릭해 선택하세요.', 'info');
+        return;
+      }
+      appState.varAssignments[appState.selectedVarChipId] = bucketKey;
+      appState.selectedVarChipId = null;
+      saveAppState();
+      renderVariableSorter();
+    }
+
+    function checkVariables() {
+      const assignedCount = Object.keys(appState.varAssignments).length;
+      const fb = document.getElementById('var-feedback');
+      if (assignedCount < VARIABLE_ITEMS.length) {
+        showToast('아직 분류하지 않은 실험 요소가 남아 있습니다. 모두 배치한 후 확인해 주세요.', 'warn');
+        return;
+      }
+
+      let correct = 0;
+      VARIABLE_ITEMS.forEach(item => {
+        if (appState.varAssignments[item.id] === item.correct) correct++;
+      });
+
+      fb.classList.remove('hidden');
+      if (correct === VARIABLE_ITEMS.length) {
+        fb.className = 'mt-3 p-3 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200';
+        fb.textContent = '완벽합니다! 조작 변인(소음 강도, 샘플링 간격), 통제 변인(기준음 주파수, 연주 템포), 종속 변인(주파수 오차, 인식 정확도)을 정확히 구분했습니다.';
+      } else {
+        fb.className = 'mt-3 p-3 rounded-xl text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200';
+        fb.textContent = `6개 중 ${correct}개 일치합니다. 우리가 슬라이더로 바꾸는 조건은 '조작 변인', 일정하게 고정하는 조건은 '통제 변인', 측정되는 결과값은 '종속 변인'입니다.`;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. PAGE 3: 가상 실험실 (Web Audio FFT 분석 & 자동 오선지 시뮬레이터)
+     * =========================================================================
+     */
+    let labAudioCtx = null;
+    let labAnalyser = null;
+    let labFreqBins = null;
+    let labNoiseNode = null;
+    let labAnalysisNoiseGain = null;
+    let labSpeakerNoiseGain = null;
+
+    let activePianoVoice = null;
+    let currentTargetNote = null;
+    let currentNoteEvaluated = false;
+    let lastArduinoSampleTime = 0;
+
+    // 3단계 악보 기록 배열: { noteObj, status: 'accurate'|'misrecognized'|'dropped', measuredFreq, errorHz }
+    let labRecordedNotes = [];
+    let isSchoolBellRunning = false;
+    let schoolBellTimers = [];
+
+    function initLabAudio() {
+      if (labAudioCtx) {
+        if (labAudioCtx.state === 'suspended') labAudioCtx.resume();
+        return;
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      labAudioCtx = new AudioContextClass();
+
+      labAnalyser = labAudioCtx.createAnalyser();
+      labAnalyser.fftSize = 8192;
+      labAnalyser.smoothingTimeConstant = 0.3;
+      labFreqBins = new Float32Array(labAnalyser.frequencyBinCount);
+
+      // 백색 소음 버퍼
+      const bufLen = labAudioCtx.sampleRate * 2;
+      const noiseBuf = labAudioCtx.createBuffer(1, bufLen, labAudioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+
+      labNoiseNode = labAudioCtx.createBufferSource();
+      labNoiseNode.buffer = noiseBuf;
+      labNoiseNode.loop = true;
+
+      // 250~700Hz 대역 통과 필터 (마이크 주변 잡음 특성 모사)
+      const filter = labAudioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 420;
+      filter.Q.value = 0.6;
+
+      labAnalysisNoiseGain = labAudioCtx.createGain();
+      labSpeakerNoiseGain = labAudioCtx.createGain();
+
+      labNoiseNode.connect(filter);
+      filter.connect(labAnalysisNoiseGain);
+      labAnalysisNoiseGain.connect(labAnalyser);
+
+      labNoiseNode.connect(labSpeakerNoiseGain);
+      labSpeakerNoiseGain.connect(labAudioCtx.destination);
+
+      updateLabNoiseGain();
+      labNoiseNode.start();
+    }
+
+    function updateLabNoiseGain() {
+      if (!labAudioCtx || !labAnalysisNoiseGain || !labSpeakerNoiseGain) return;
+      const ratio = appState.lab.noiseLevel / 100;
+      // 55% 소음일 때 분석기 피크가 기준음과 경합하도록 보정
+      const aGain = Math.pow(ratio, 1.35) * 4.5;
+      const sGain = ratio * 0.04;
+      labAnalysisNoiseGain.gain.setTargetAtTime(aGain, labAudioCtx.currentTime, 0.02);
+      labSpeakerNoiseGain.gain.setTargetAtTime(sGain, labAudioCtx.currentTime, 0.02);
+    }
+
+    function playPianoVoice(noteId) {
+      const note = NOTE_MAP_ID[noteId];
+      if (!note) return;
+
+      initLabAudio();
+      stopPianoVoice(false);
+
+      const now = labAudioCtx.currentTime;
+      const oscMain = labAudioCtx.createOscillator();
+      const oscHarm = labAudioCtx.createOscillator();
+      oscMain.type = 'sine';
+      oscHarm.type = 'triangle';
+      oscMain.frequency.setValueAtTime(note.freq, now);
+      oscHarm.frequency.setValueAtTime(note.freq, now);
+
+      const aGain = labAudioCtx.createGain();
+      aGain.gain.setValueAtTime(0.0001, now);
+      aGain.gain.exponentialRampToValueAtTime(0.115, now + 0.012);
+
+      const sGain = labAudioCtx.createGain();
+      const harmSub = labAudioCtx.createGain();
+      harmSub.gain.setValueAtTime(0.22, now);
+      sGain.gain.setValueAtTime(0.0001, now);
+      sGain.gain.exponentialRampToValueAtTime(0.24, now + 0.012);
+
+      oscMain.connect(aGain);
+      aGain.connect(labAnalyser);
+
+      oscMain.connect(sGain);
+      oscHarm.connect(harmSub);
+      harmSub.connect(sGain);
+      sGain.connect(labAudioCtx.destination);
+
+      oscMain.start(now);
+      oscHarm.start(now);
+
+      activePianoVoice = { oscMain, oscHarm, aGain, sGain, noteId };
+      currentTargetNote = note;
+      currentNoteEvaluated = false;
+
+      // 계측 카드 입력 기준음 즉시 표시
+      document.getElementById('tel-input-note').textContent = `${note.kor} (${note.id})`;
+      document.getElementById('tel-input-freq').textContent = `표준 ${note.freq.toFixed(1)} Hz`;
+
+      highlightPianoKey(noteId, true);
+    }
+
+    function stopPianoVoice(clearUI = true) {
+      // 건반에서 손을 뗄 때 아직 아두이노 샘플링 주기가 도래하지 않아 평가되지 못했다면 -> '샘플링 누락' 처리!
+      if (currentTargetNote && !currentNoteEvaluated && appState.lab.samplingInterval >= 0.30) {
+        recordLabNote(currentTargetNote, 'dropped', null, null);
+        currentNoteEvaluated = true;
+
+        const badgeEl = document.getElementById('tel-status-badge');
+        const subEl = document.getElementById('tel-status-sub');
+        if (badgeEl && subEl) {
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-200 text-slate-700';
+          badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span>샘플링 누락!';
+          subEl.textContent = `연산 주기(${appState.lab.samplingInterval.toFixed(2)}s) 지연으로 놓침`;
+        }
+      }
+
+      if (activePianoVoice && labAudioCtx) {
+        const { oscMain, oscHarm, aGain, sGain, noteId } = activePianoVoice;
+        const now = labAudioCtx.currentTime;
+        try {
+          aGain.gain.cancelScheduledValues(now);
+          sGain.gain.cancelScheduledValues(now);
+          aGain.gain.setTargetAtTime(0.0001, now, 0.015);
+          sGain.gain.setTargetAtTime(0.0001, now, 0.025);
+          oscMain.stop(now + 0.07);
+          oscHarm.stop(now + 0.07);
+        } catch (e) {}
+        if (clearUI) highlightPianoKey(noteId, false);
+      }
+
+      if (clearUI) {
+        document.querySelectorAll('[data-note]').forEach(el => el.classList.remove('active'));
+      }
+      activePianoVoice = null;
+      currentTargetNote = null;
+    }
+
+    function highlightPianoKey(noteId, active) {
+      const btn = document.querySelector(`[data-note="${noteId}"]`);
+      if (!btn) return;
+      if (active) btn.classList.add('active');
+      else btn.classList.remove('active');
+    }
+
+    // FFT 스펙트럼 분석 (0 - 1000 Hz)
+    const LAB_THRESHOLD_DB = -28.0;
+
+    function computeLabFft() {
+      if (!labAnalyser || !labAudioCtx) return null;
+      labAnalyser.getFloatFrequencyData(labFreqBins);
+
+      const sr = labAudioCtx.sampleRate;
+      const binWidth = sr / labAnalyser.fftSize;
+
+      // 음계 판별 대역: 220Hz ~ 600Hz
+      const minBin = Math.max(1, Math.floor(220 / binWidth));
+      const maxBin = Math.min(labFreqBins.length - 2, Math.ceil(600 / binWidth));
+
+      let peakBin = minBin;
+      let peakDb = -Infinity;
+      for (let i = minBin; i <= maxBin; i++) {
+        if (labFreqBins[i] > peakDb) {
+          peakDb = labFreqBins[i];
+          peakBin = i;
+        }
+      }
+
+      // 포물선 보간
+      const p0 = Math.pow(10, labFreqBins[peakBin - 1] / 20);
+      const p1 = Math.pow(10, labFreqBins[peakBin] / 20);
+      const p2 = Math.pow(10, labFreqBins[peakBin + 1] / 20);
+      const denom = p0 - 2 * p1 + p2;
+      let delta = 0;
+      if (Math.abs(denom) > 1e-12) {
+        delta = Math.max(-0.5, Math.min(0.5, 0.5 * (p0 - p2) / denom));
+      }
+
+      const detectedFreq = (peakBin + delta) * binWidth;
+      return { detectedFreq, peakDb, bins: labFreqBins, binWidth };
+    }
+
+    function freqToNearestNote(freq) {
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      let best = NOTES_1OCTAVE[0];
+      let minDist = Infinity;
+      for (const n of NOTES_1OCTAVE) {
+        const d = Math.abs(n.midi - midi);
+        if (d < minDist) {
+          minDist = d;
+          best = n;
+        }
+      }
+      if (midi < 60) return { id: 'B3', kor: '낮은시', freq: 246.94, midi: 59, step: -1, sharp: false };
+      if (midi > 72) return { id: 'D5', kor: '높은레', freq: 587.33, midi: 74, step: 8, sharp: false };
+      return best;
+    }
+
+    function recordLabNote(noteObj, status, measuredFreq, errorHz) {
+      if (labRecordedNotes.length >= 16) {
+        labRecordedNotes = labRecordedNotes.slice(8);
+      }
+      labRecordedNotes.push({ noteObj, status, measuredFreq, errorHz });
+      updateLiveTrialSummary();
+      drawLabStaff();
+    }
+
+    function clearLabStaff() {
+      labRecordedNotes = [];
+      updateLiveTrialSummary();
+      drawLabStaff();
+      showToast('오선지 악보를 초기화했습니다.', 'info');
+    }
+
+    function calculateCurrentTrialMetrics() {
+      const total = labRecordedNotes.length;
+      if (total === 0) {
+        return {
+          total: 0,
+          accurate: 0,
+          misrecognized: 0,
+          dropped: 0,
+          accuracyPct: 0,
+          avgErrorHz: 0
+        };
+      }
+      const accurate = labRecordedNotes.filter(n => n.status === 'accurate').length;
+      const misrecognized = labRecordedNotes.filter(n => n.status === 'misrecognized').length;
+      const dropped = labRecordedNotes.filter(n => n.status === 'dropped').length;
+
+      const measuredItems = labRecordedNotes.filter(n => typeof n.errorHz === 'number');
+      const avgErrorHz = measuredItems.length > 0
+        ? measuredItems.reduce((acc, cur) => acc + cur.errorHz, 0) / measuredItems.length
+        : 0;
+
+      const accuracyPct = Math.round((accurate / total) * 100);
+      return { total, accurate, misrecognized, dropped, accuracyPct, avgErrorHz };
+    }
+
+    function updateLiveTrialSummary() {
+      const m = calculateCurrentTrialMetrics();
+      const el = document.getElementById('live-trial-summary');
+      if (!el) return;
+      if (m.total === 0) {
+        el.textContent = '기록된 음표: 0개 | 인식 정확도: --% | 평균 오차: --.- Hz';
+      } else {
+        el.textContent = `기록: ${m.total}개 (정상 ${m.accurate} / 오인식 ${m.misrecognized} / 누락 ${m.dropped}) | 정확도: ${m.accuracyPct}% | 평균 오차: ${m.avgErrorHz.toFixed(1)} Hz`;
+      }
+    }
+
+    function processLabTick(fft, timestamp) {
+      const freqEl = document.getElementById('tel-detected-freq');
+      const dbEl = document.getElementById('tel-peak-db');
+      const noteEl = document.getElementById('tel-detected-note');
+      const sciEl = document.getElementById('tel-detected-sci');
+      const errEl = document.getElementById('tel-error-hz');
+      const badgeEl = document.getElementById('tel-status-badge');
+      const subEl = document.getElementById('tel-status-sub');
+
+      if (!fft || fft.peakDb < LAB_THRESHOLD_DB) {
+        if (!currentTargetNote) {
+          freqEl.textContent = '--.- Hz';
+          dbEl.textContent = '피크 세기: 임계값 미만';
+          noteEl.textContent = '--';
+          noteEl.className = 'text-lg sm:text-xl font-extrabold text-slate-400 mt-1';
+          sciEl.textContent = '신호 대기 중';
+          errEl.textContent = '--.- Hz';
+        }
+        return;
+      }
+
+      const detectedFreq = fft.detectedFreq;
+      const detectedNote = freqToNearestNote(detectedFreq);
+
+      freqEl.textContent = `${detectedFreq.toFixed(1)} Hz`;
+      dbEl.textContent = `피크 세기: ${fft.peakDb.toFixed(1)} dB`;
+      noteEl.textContent = detectedNote.kor;
+      sciEl.textContent = `(${detectedNote.id})`;
+
+      if (currentTargetNote) {
+        const errHz = Math.abs(detectedFreq - currentTargetNote.freq);
+        const isAccurate = (detectedNote.id === currentTargetNote.id);
+        errEl.textContent = `${errHz.toFixed(1)} Hz`;
+
+        if (isAccurate) {
+          noteEl.className = 'text-lg sm:text-xl font-extrabold text-emerald-400 mt-1';
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800';
+          badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-600"></span>정상 인식';
+          subEl.textContent = '표준 주파수와 일치';
+        } else {
+          noteEl.className = 'text-lg sm:text-xl font-extrabold text-rose-400 mt-1';
+          badgeEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-100 text-rose-800';
+          badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-600"></span>소음 오인식!';
+          subEl.textContent = `원음 ${currentTargetNote.kor} → ${detectedNote.kor} 오인식`;
+        }
+
+        if (!currentNoteEvaluated) {
+          recordLabNote(detectedNote, isAccurate ? 'accurate' : 'misrecognized', detectedFreq, errHz);
+          currentNoteEvaluated = true;
+        }
+      }
+    }
+
+    // FFT 스펙트럼 막대 그래프 렌더링 (0 - 1000 Hz)
+    function drawFftCanvas(fft) {
+      const canvas = document.getElementById('fft-canvas');
+      const wrapper = document.getElementById('fft-wrapper');
+      if (!canvas || !wrapper || appState.currentStep !== 3) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padL = 32;
+      const padR = 12;
+      const padT = 14;
+      const padB = 24;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      const maxFreq = 1000;
+      const minDb = -90;
+      const maxDb = 0;
+
+      // X축 주파수 눈금 (0 ~ 1000 Hz)
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let f = 0; f <= 1000; f += 200) {
+        const x = padL + (f / maxFreq) * plotW;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${f}Hz`, x, h - 7);
+      }
+
+      // 감지 임계값 점선 (-28 dB)
+      const threshY = padT + (1 - (LAB_THRESHOLD_DB - minDb) / (maxDb - minDb)) * plotH;
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(padL, threshY);
+      ctx.lineTo(padL + plotW, threshY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 막대 스펙트럼 그리기
+      if (fft && fft.bins && fft.binWidth) {
+        const barCount = 50; // 20Hz 간격 50개 막대 (0~1000Hz)
+        const barStepHz = maxFreq / barCount;
+        const barW = Math.max(2, (plotW / barCount) - 2);
+
+        for (let b = 0; b < barCount; b++) {
+          const fStart = b * barStepHz;
+          const fEnd = (b + 1) * barStepHz;
+          const binStart = Math.max(1, Math.floor(fStart / fft.binWidth));
+          const binEnd = Math.min(fft.bins.length - 1, Math.ceil(fEnd / fft.binWidth));
+
+          let maxVal = minDb;
+          for (let k = binStart; k <= binEnd; k++) {
+            if (fft.bins[k] > maxVal) maxVal = fft.bins[k];
+          }
+
+          const clamped = Math.max(minDb, Math.min(maxDb, maxVal));
+          const norm = (clamped - minDb) / (maxDb - minDb);
+          const barH = norm * plotH;
+          const x = padL + b * (plotW / barCount) + 1;
+          const y = padT + plotH - barH;
+
+          // 임계값 초과 막대는 밝은 시안/앰버 색상 강조
+          if (clamped >= LAB_THRESHOLD_DB) {
+            ctx.fillStyle = '#38bdf8';
+          } else {
+            ctx.fillStyle = 'rgba(99, 102, 241, 0.45)';
+          }
+          ctx.fillRect(x, y, barW, barH);
+        }
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('건반이나 [자동 연주 테스트]를 실행하면 0~1000Hz 스펙트럼이 표시됩니다.', padL + plotW / 2, padT + plotH / 2);
+      }
+
+      ctx.restore();
+    }
+
+    // 3단계 자동 오선지 악보 렌더링 (정상=남색, 오인식=코랄레드(!), 누락=회색 점선(×))
+    function drawLabStaff() {
+      const canvas = document.getElementById('staff-canvas');
+      const wrapper = document.getElementById('staff-wrapper');
+      if (!canvas || !wrapper) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width > 0) {
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+      }
+
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      if (w === 0 || h === 0) return;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(0, 0, w, h);
+
+      const rows = 2;
+      const rowHeight = h / rows;
+      const lineSpacing = 7.5;
+      const leftMargin = 16;
+      const rightMargin = 16;
+      const clefWidth = 38;
+
+      for (let r = 0; r < rows; r++) {
+        const bottomLineY = r * rowHeight + rowHeight * 0.65;
+
+        // 오선 5줄
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        for (let l = 0; l < 5; l++) {
+          const y = bottomLineY - l * lineSpacing;
+          ctx.beginPath();
+          ctx.moveTo(leftMargin, y);
+          ctx.lineTo(w - rightMargin, y);
+          ctx.stroke();
+        }
+
+        // 세로선
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(leftMargin, bottomLineY - 4 * lineSpacing);
+        ctx.lineTo(leftMargin, bottomLineY);
+        ctx.moveTo(w - rightMargin, bottomLineY - 4 * lineSpacing);
+        ctx.lineTo(w - rightMargin, bottomLineY);
+        ctx.stroke();
+
+        // 높은음자리표
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '38px serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('𝄞', leftMargin + 3, bottomLineY + 3);
+
+        const rowNotes = labRecordedNotes.slice(r * 8, r * 8 + 8);
+        const usableW = w - leftMargin - rightMargin - clefWidth - 10;
+        const slotW = usableW / 8;
+
+        rowNotes.forEach((item, idx) => {
+          const n = item.noteObj;
+          const cx = leftMargin + clefWidth + slotW * (idx + 0.5);
+          const cy = bottomLineY - (n.step - 2) * (lineSpacing / 2);
+
+          if (item.status === 'dropped') {
+            // 샘플링 누락: 회색 점선 타원 + × 표시
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-0.3);
+            ctx.strokeStyle = '#64748b';
+            ctx.setLineDash([2.5, 2.5]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 5.8, 4.1, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('×', cx, bottomLineY - 4 * lineSpacing - 4);
+            ctx.fillText('누락', cx, bottomLineY + 18);
+            return;
+          }
+
+          const color = (item.status === 'misrecognized') ? '#e11d48' : '#312e81';
+
+          // 가온 도 덧줄
+          if (n.step <= 0) {
+            const ledgerY = bottomLineY + lineSpacing;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(cx - 10, ledgerY);
+            ctx.lineTo(cx + 10, ledgerY);
+            ctx.stroke();
+          }
+
+          if (n.sharp) {
+            ctx.fillStyle = color;
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('♯', cx - 7, cy + 4);
+          }
+
+          // 음표 머리
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.3);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.8, 4.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 음표 기둥
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          if (n.step >= 6) {
+            ctx.moveTo(cx - 5, cy + 1);
+            ctx.lineTo(cx - 5, cy + 22);
+          } else {
+            ctx.moveTo(cx + 5, cy - 1);
+            ctx.lineTo(cx + 5, cy - 22);
+          }
+          ctx.stroke();
+
+          if (item.status === 'misrecognized') {
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', cx, bottomLineY - 4 * lineSpacing - 4);
+          }
+
+          ctx.fillStyle = color;
+          ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(n.kor, cx, bottomLineY + 18);
+        });
+      }
+
+      if (labRecordedNotes.length === 0) {
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.8)';
+        ctx.font = '12px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('건반 연주 또는 [자동 연주 테스트]를 누르면 음표가 실시간으로 그려집니다.', w / 2, h / 2 + 4);
+      }
+
+      ctx.restore();
+    }
+
+    // 학교종 7음 자동 연주 테스트
+    function toggleSchoolBellAutoPlay() {
+      if (isSchoolBellRunning) {
+        stopSchoolBellAutoPlay();
+      } else {
+        startSchoolBellAutoPlay();
+      }
+    }
+
+    function startSchoolBellAutoPlay() {
+      initLabAudio();
+      stopSchoolBellAutoPlay();
+      clearLabStaff();
+
+      isSchoolBellRunning = true;
+      const btn = document.getElementById('btn-school-bell');
+      const txt = document.getElementById('text-school-bell');
+      btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+      btn.classList.add('bg-rose-600', 'hover:bg-rose-700');
+      txt.textContent = '자동 연주 중지';
+
+      // 360ms 템포(음 길이 240ms)로 학교종 7음 연주
+      // 샘플링 간격이 0.45s(450ms)일 때 주기 사이에 빠지는 음표가 자연스럽게 누락됨
+      const stepMs = 360;
+      const durMs = 240;
+
+      SCHOOL_BELL_NOTES.forEach((noteId, idx) => {
+        const tOn = setTimeout(() => {
+          if (!isSchoolBellRunning) return;
+          playPianoVoice(noteId);
+        }, idx * stepMs);
+
+        const tOff = setTimeout(() => {
+          if (!isSchoolBellRunning) return;
+          stopPianoVoice(true);
+        }, idx * stepMs + durMs);
+
+        schoolBellTimers.push(tOn, tOff);
+      });
+
+      const tEnd = setTimeout(() => {
+        stopSchoolBellAutoPlay();
+        showToast('학교종(7음) 자동 연주가 완료되었습니다. [현재 실험 결과 저장하기]를 눌러 4단계로 보내세요!', 'success');
+      }, SCHOOL_BELL_NOTES.length * stepMs + 100);
+
+      schoolBellTimers.push(tEnd);
+    }
+
+    function stopSchoolBellAutoPlay() {
+      isSchoolBellRunning = false;
+      schoolBellTimers.forEach(t => clearTimeout(t));
+      schoolBellTimers = [];
+      stopPianoVoice(true);
+
+      const btn = document.getElementById('btn-school-bell');
+      const txt = document.getElementById('text-school-bell');
+      if (btn && txt) {
+        btn.classList.remove('bg-rose-600', 'hover:bg-rose-700');
+        btn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+        txt.textContent = '자동 연주 테스트 (학교종 멜로디 7음)';
+      }
+    }
+
+    // 3단계 프리셋 적용
+    function applyLabPreset(presetKey, noiseVal, samplingVal) {
+      appState.lab.preset = presetKey;
+      appState.lab.noiseLevel = noiseVal;
+      appState.lab.samplingInterval = samplingVal;
+
+      document.getElementById('lab-noise-slider').value = noiseVal;
+      document.getElementById('lab-sampling-slider').value = samplingVal.toFixed(2);
+      document.getElementById('lab-noise-label').textContent = `${noiseVal}%`;
+      document.getElementById('lab-sampling-label').textContent = `${samplingVal.toFixed(2)}s`;
+
+      updateLabNoiseGain();
+      updatePresetButtonStyles();
+      saveAppState();
+    }
+
+    function updatePresetButtonStyles() {
+      ['A', 'B', 'C'].forEach(k => {
+        const btn = document.getElementById(`preset-btn-${k}`);
+        if (!btn) return;
+        if (appState.lab.preset === k) {
+          btn.className = 'preset-btn px-3 py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold transition cursor-pointer';
+        } else {
+          btn.className = 'preset-btn px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-extrabold transition cursor-pointer';
+        }
+      });
+    }
+
+    // 현재 실험 결과를 4단계 비교 데이터로 저장
+    function saveCurrentTrialToResults() {
+      const m = calculateCurrentTrialMetrics();
+      if (m.total === 0) {
+        showToast('먼저 피아노 건반을 치거나 [자동 연주 테스트]를 실행하여 음표를 기록해 주세요!', 'warn');
+        return;
+      }
+
+      // 현재 설정값에 따라 A / B / C 슬롯 자동 판별
+      let targetSlot = 'A';
+      let condTitle = '실험 A: 이상적 기준 환경';
+      if (appState.lab.noiseLevel >= 35) {
+        targetSlot = 'B';
+        condTitle = '실험 B: 주변 소음 환경';
+      } else if (appState.lab.samplingInterval >= 0.30) {
+        targetSlot = 'C';
+        condTitle = '실험 C: 연산 지연 환경';
+      }
+
+      const staffCanvas = document.getElementById('staff-canvas');
+      let staffDataUrl = '';
+      if (staffCanvas) {
+        try {
+          staffDataUrl = staffCanvas.toDataURL('image/png');
+          appState.latestStaffDataUrl = staffDataUrl;
+        } catch (e) {}
+      }
+
+      appState.savedTrials[targetSlot] = {
+        slot: targetSlot,
+        title: condTitle,
+        noiseLevel: appState.lab.noiseLevel,
+        samplingInterval: appState.lab.samplingInterval,
+        total: m.total,
+        accurate: m.accurate,
+        misrecognized: m.misrecognized,
+        dropped: m.dropped,
+        accuracyPct: m.accuracyPct,
+        avgErrorHz: Number(m.avgErrorHz.toFixed(1)),
+        isSample: false
+      };
+
+      saveAppState();
+      renderSavedTrialsBadges();
+      showToast(`[${condTitle}] 결과(정확도 ${m.accuracyPct}%)가 4단계 결과표에 저장되었습니다!`, 'success');
+    }
+
+    function renderSavedTrialsBadges() {
+      const box = document.getElementById('saved-trials-badges');
+      if (!box) return;
+      box.innerHTML = '';
+
+      ['A', 'B', 'C'].forEach(slot => {
+        const trial = appState.savedTrials[slot];
+        const span = document.createElement('span');
+        if (trial) {
+          span.className = 'px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold';
+          span.textContent = `실험 ${slot}: 저장됨(${trial.accuracyPct}%)`;
+        } else {
+          span.className = 'px-2 py-0.5 rounded-md bg-slate-100 text-slate-400 border border-slate-200';
+          span.textContent = `실험 ${slot}: 미저장`;
+        }
+        box.appendChild(span);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 6. PAGE 4: 실험 결과 데이터 비교 표 & 막대 그래프 렌더링
+     * =========================================================================
+     */
+    function loadSampleResultsData() {
+      const defaults = {
+        A: {
+          slot: 'A',
+          title: '실험 A: 이상적 기준 환경',
+          noiseLevel: 0,
+          samplingInterval: 0.10,
+          total: 7,
+          accurate: 7,
+          misrecognized: 0,
+          dropped: 0,
+          accuracyPct: 100,
+          avgErrorHz: 0.1,
+          isSample: true
+        },
+        B: {
+          slot: 'B',
+          title: '실험 B: 주변 소음 환경',
+          noiseLevel: 55,
+          samplingInterval: 0.10,
+          total: 7,
+          accurate: 4,
+          misrecognized: 3,
+          dropped: 0,
+          accuracyPct: 57,
+          avgErrorHz: 18.4,
+          isSample: true
+        },
+        C: {
+          slot: 'C',
+          title: '실험 C: 연산 지연 환경',
+          noiseLevel: 0,
+          samplingInterval: 0.45,
+          total: 7,
+          accurate: 4,
+          misrecognized: 0,
+          dropped: 3,
+          accuracyPct: 57,
+          avgErrorHz: 0.2,
+          isSample: true
+        }
+      };
+
+      ['A', 'B', 'C'].forEach(k => {
+        if (!appState.savedTrials[k]) {
+          appState.savedTrials[k] = defaults[k];
+        }
+      });
+
+      saveAppState();
+      renderPage4Results();
+      showToast('저장되지 않은 실험 조건에 예시 데이터를 채워 넣었습니다.', 'info');
+    }
+
+    function renderPage4Results() {
+      const tbody = document.getElementById('results-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      const slots = [
+        { key: 'A', label: '실험 A: 이상적 기준 환경', desc: '소음 0% / 0.10s' },
+        { key: 'B', label: '실험 B: 주변 소음 환경', desc: '소음 55% / 0.10s' },
+        { key: 'C', label: '실험 C: 연산 지연 환경', desc: '소음 0% / 0.45s' }
+      ];
+
+      slots.forEach(s => {
+        const t = appState.savedTrials[s.key];
+        const tr = document.createElement('tr');
+
+        if (!t) {
+          tr.innerHTML = `
+            <td class="py-3 px-3 font-bold text-slate-800">${s.label}</td>
+            <td class="py-3 px-3 text-xs text-slate-500 font-mono-num">${s.desc}</td>
+            <td class="py-3 px-3 text-center text-xs text-slate-400" colspan="3">
+              아직 3단계에서 저장되지 않았습니다.
+            </td>
+          `;
+        } else {
+          const sourceBadge = t.isSample
+            ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">예시</span>'
+            : '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">직접측정</span>';
+
+          const accColor = t.accuracyPct >= 85 ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50';
+          tr.innerHTML = `
+            <td class="py-3 px-3 font-extrabold text-slate-900">${t.title}${sourceBadge}</td>
+            <td class="py-3 px-3 text-xs font-mono-num text-slate-600">소음 ${t.noiseLevel}% / ${t.samplingInterval.toFixed(2)}s</td>
+            <td class="py-3 px-3 text-center font-mono-num text-xs font-bold text-slate-700">${t.avgErrorHz.toFixed(1)} Hz</td>
+            <td class="py-3 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-md font-mono-num text-xs font-extrabold ${accColor}">${t.accuracyPct}%</span>
+            </td>
+            <td class="py-3 px-3 text-center text-xs text-slate-600">
+              정상 ${t.accurate} / 오인식 ${t.misrecognized} / 누락 ${t.dropped}
+            </td>
+          `;
+        }
+        tbody.appendChild(tr);
+      });
+
+      // 2단계 가설 동기화 표시
+      const hypoBox = document.getElementById('page4-hypothesis-display');
+      if (hypoBox) {
+        const h = appState.hypothesis;
+        const reason = h.rationale.trim() ? h.rationale.trim() : '(2단계에서 이유를 아직 작성하지 않았습니다)';
+        hypoBox.innerHTML = `
+          <strong>[2단계 설정 가설]</strong> 만약 <strong>${h.variable}</strong>을(를) 증가시키면, 음표 인식 정확도는 <strong>${h.direction}</strong> 것이다.<br/>
+          <span class="text-xs text-slate-600"><strong>이유:</strong> ${escapeHtml(reason)}</span>
+        `;
+      }
+
+      drawResultsBarChart();
+    }
+
+    function drawResultsBarChart() {
+      const canvas = document.getElementById('results-chart-canvas');
+      const wrapper = document.getElementById('chart-wrapper');
+      if (!canvas || !wrapper || appState.currentStep !== 4) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padL = 38;
+      const padR = 16;
+      const padT = 24;
+      const padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+
+      // Y축 눈금 (0%, 25%, 50%, 75%, 100%)
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      [0, 25, 50, 75, 100].forEach(val => {
+        const y = padT + (1 - val / 100) * plotH;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(`${val}%`, padL - 6, y + 3);
+      });
+
+      const items = [
+        { key: 'A', label: '실험 A (이상적)', color: '#4f46e5' },
+        { key: 'B', label: '실험 B (소음 55%)', color: '#e11d48' },
+        { key: 'C', label: '실험 C (지연 0.45s)', color: '#0284c7' }
+      ];
+
+      const groupW = plotW / items.length;
+      const barW = Math.min(48, groupW * 0.48);
+
+      items.forEach((it, idx) => {
+        const trial = appState.savedTrials[it.key];
+        const centerX = padL + groupW * (idx + 0.5);
+
+        // X축 라벨
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(it.label, centerX, h - 10);
+
+        if (trial) {
+          const val = trial.accuracyPct;
+          const barH = (val / 100) * plotH;
+          const x = centerX - barW / 2;
+          const y = padT + plotH - barH;
+
+          ctx.fillStyle = it.color;
+          ctx.beginPath();
+          ctx.roundRect(x, y, barW, barH, [6, 6, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 12px "JetBrains Mono", monospace';
+          ctx.fillText(`${val}%`, centerX, y - 6);
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px "Noto Sans KR", sans-serif';
+          ctx.fillText('미측정', centerX, padT + plotH / 2);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    /**
+     * =========================================================================
+     * 7. PAGE 5: 고찰 칩 렌더링 & A4 최종 탐구 보고서 인쇄 출력
+     * =========================================================================
+     */
+    function renderImprovementChips() {
+      const box = document.getElementById('improvement-chips-box');
+      if (!box) return;
+      box.innerHTML = '';
+
+      IMPROVEMENT_CHIPS.forEach(chipText => {
+        const active = appState.page5.selectedChips.includes(chipText);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-600 text-white border border-indigo-600 transition cursor-pointer'
+          : 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200 transition cursor-pointer';
+        btn.textContent = (active ? '✓ ' : '+ ') + chipText;
+        btn.onclick = () => {
+          if (active) {
+            appState.page5.selectedChips = appState.page5.selectedChips.filter(c => c !== chipText);
+          } else {
+            appState.page5.selectedChips.push(chipText);
+          }
+          saveAppState();
+          renderImprovementChips();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function renderPage5Summary() {
+      const list = document.getElementById('report-readiness-list');
+      if (!list) return;
+
+      const studentOk = Boolean(appState.studentId.trim() || appState.studentName.trim());
+      const quizCount = Object.values(appState.quizAnswers).filter(v => v !== null).length;
+      const savedCount = ['A', 'B', 'C'].filter(k => appState.savedTrials[k] !== null).length;
+      const hypoOk = Boolean(appState.hypothesis.rationale.trim());
+
+      list.innerHTML = `
+        <li>• 탐구자 정보: <strong>${studentOk ? `${escapeHtml(appState.studentId)} ${escapeHtml(appState.studentName)}` : '미입력 (상단 헤더에서 입력 가능)'}</strong></li>
+        <li>• 1단계 개념 확인 퀴즈: <strong>${quizCount} / 3문항 응답 완료</strong></li>
+        <li>• 2단계 탐구 가설 설정: <strong>${hypoOk ? '작성 완료' : '가설 이유 미작성'}</strong></li>
+        <li>• 3~4단계 가상실험 결과표: <strong>${savedCount} / 3개 조건 저장됨</strong></li>
+        <li>• 최종 오선지 악보 이미지: <strong>${appState.latestStaffDataUrl ? '자동 첨부 준비 완료' : '기본 오선지 수록'}</strong></li>
+      `;
+    }
+
+    function printFullReport() {
+      // 만약 3단계에서 저장 버튼을 안 눌렀더라도 현재 오선지 스냅샷이 있으면 캡처
+      const staffCanvas = document.getElementById('staff-canvas');
+      if (staffCanvas && !appState.latestStaffDataUrl) {
+        try {
+          appState.latestStaffDataUrl = staffCanvas.toDataURL('image/png');
+        } catch (e) {}
+      }
+
+      const container = document.getElementById('print-report-container');
+      const quizScore = ['q1', 'q2', 'q3'].filter(k => appState.quizAnswers[k] === QUIZ_META[k].answer).length;
+      const h = appState.hypothesis;
+
+      const trialRowsHtml = ['A', 'B', 'C'].map(slot => {
+        const t = appState.savedTrials[slot];
+        if (!t) {
+          return `<tr><td class="font-bold">실험 ${slot}</td><td colspan="4" class="text-slate-400">미측정</td></tr>`;
+        }
+        return `
+          <tr>
+            <td class="font-bold">${escapeHtml(t.title)}</td>
+            <td class="font-mono-num">소음 ${t.noiseLevel}% / ${t.samplingInterval.toFixed(2)}s</td>
+            <td class="font-mono-num text-center">${t.avgErrorHz.toFixed(1)} Hz</td>
+            <td class="font-mono-num text-center font-bold">${t.accuracyPct}%</td>
+            <td class="text-center">정상 ${t.accurate} / 오인식 ${t.misrecognized} / 누락 ${t.dropped}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const staffImgHtml = appState.latestStaffDataUrl
+        ? `<img src="${appState.latestStaffDataUrl}" alt="기록된 오선지 악보" class="w-full max-h-40 object-contain border border-slate-300 rounded mt-1.5" />`
+        : '<p class="text-xs text-slate-500 mt-1">(기록된 오선지 악보 이미지가 없습니다.)</p>';
+
+      const chipsSummary = appState.page5.selectedChips.length > 0
+        ? `[선택한 개선 기술: ${appState.page5.selectedChips.join(', ')}]\n`
+        : '';
+
+      const checklistLabels = [
+        '소리의 높낮이는 주파수(Hz)로, 소리의 세기는 진폭으로 구분하여 설명할 수 있다.',
+        '가상실험에서 조작 변인(소음·샘플링 간격)과 통제 변인을 구분하여 설계했다.',
+        '조건별 실험 결과를 표와 그래프로 비교하고 가설의 타당성을 검증했다.',
+        '실제 하드웨어 실험의 한계점을 분석하고 시스템 개선 아이디어를 제시했다.'
+      ];
+
+      const checklistHtml = checklistLabels.map((lbl, idx) => {
+        const mark = appState.page5.checklist[idx] ? '☑' : '☐';
+        return `<div>${mark} ${lbl}</div>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="border-b-2 border-slate-900 pb-3 mb-3 flex justify-between items-end">
+          <div>
+            <div class="text-xs font-bold text-slate-600">중등 과학 · SW/AI 융합 가상실험 탐구 보고서</div>
+            <h1 class="text-xl font-extrabold text-slate-900">소리에서 악보까지: 아두이노 음계 인식 원리 탐구</h1>
+          </div>
+          <div class="text-right text-xs font-bold">
+            <div>학번: ${escapeHtml(appState.studentId || '____________')}</div>
+            <div>이름: ${escapeHtml(appState.studentName || '____________')}</div>
+          </div>
+        </div>
+
+        <div class="print-section">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[1단계: 개념 파악] 소리의 높낮이와 주파수</div>
+          <div class="text-xs">• 개념 확인 미니 퀴즈 결과: <strong>${quizScore} / 3문항 정답</strong> (주파수 단위 Hz, 진폭과 진동수의 차이, 옥타브 2배 법칙 확인)</div>
+        </div>
+
+        <div class="print-section">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[2단계: 실험 설계] 변인 통제 및 탐구 가설</div>
+          <div class="text-xs mb-1">• 조작 변인: 주변 소음 강도(%), 아두이노 샘플링 간격(s) / 통제 변인: 기준음 표준 주파수(Hz), 멜로디 템포 / 종속 변인: 감지 오차(ΔHz), 인식 정확도(%)</div>
+          <div class="text-xs bg-slate-50 p-2 rounded border border-slate-200">
+            <strong>가설:</strong> 만약 <strong>${escapeHtml(h.variable)}</strong>을(를) 증가시키면, 음표 인식 정확도는 <strong>${escapeHtml(h.direction)}</strong> 것이다.<br/>
+            <strong>이유:</strong> ${escapeHtml(h.rationale || '(미작성)')}
+          </div>
+        </div>
+
+        <div class="print-section">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[3~4단계: 가상실험 및 결과 해석] 조건별 측정 데이터</div>
+          <table class="print-table w-full text-xs border-collapse mb-2">
+            <thead class="bg-slate-100">
+              <tr>
+                <th>실험 조건</th>
+                <th>변인 설정</th>
+                <th>평균 오차</th>
+                <th>인식 정확도</th>
+                <th>세부 판별 결과</th>
+              </tr>
+            </thead>
+            <tbody>${trialRowsHtml}</tbody>
+          </table>
+          <div class="text-xs font-bold mb-1">최종 오선지 악보 출력 스냅샷:</div>
+          ${staffImgHtml}
+          <div class="mt-2 text-xs space-y-1">
+            <div><strong>• 가설 검증 판정:</strong> ${escapeHtml(appState.page4.verify || '미선택')}</div>
+            <div><strong>• 소음 영향 해석:</strong> ${escapeHtml(appState.page4.interpNoise || '(미작성)')}</div>
+            <div><strong>• 샘플링 지연 해석:</strong> ${escapeHtml(appState.page4.interpSampling || '(미작성)')}</div>
+          </div>
+        </div>
+
+        <div class="print-section">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[5단계: 고찰 및 결론] 한계점 분석 및 개선 아이디어</div>
+          <div class="text-xs space-y-1.5">
+            <div><strong>1. 실제 아두이노 마이크 실험에서 실시간 출력이 어려웠던 원인:</strong><br/>${escapeHtml(appState.page5.reflectCause || '(미작성)')}</div>
+            <div><strong>2. 아두이노 음계 인식 장치 개선 아이디어:</strong><br/>${escapeHtml(chipsSummary + (appState.page5.reflectImprove || '(미작성)'))}</div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-200 text-xs space-y-0.5">
+            <div class="font-bold mb-0.5">자기 평가 체크리스트:</div>
+            ${checklistHtml}
+          </div>
+        </div>
+      `;
+
+      window.print();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * =========================================================================
+     * 8. 토스트 알림 및 애니메이션 루프 초기화
+     * =========================================================================
+     */
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warn: 'bg-amber-600 text-white border-amber-500'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-lg border transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function animationLoop(timestamp) {
+      if (appState.currentStep === 1) {
+        if (isWavePlaying) {
+          wavePhase += 0.14;
+        }
+        drawOscilloscope();
+      } else if (appState.currentStep === 3) {
+        const fft = computeLabFft();
+        drawFftCanvas(fft);
+
+        const delayMs = appState.lab.samplingInterval * 1000;
+        if (labAudioCtx && (timestamp - lastArduinoSampleTime >= delayMs)) {
+          lastArduinoSampleTime = timestamp;
+          processLabTick(fft, timestamp);
+        }
+      }
+      requestAnimationFrame(animationLoop);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAppState();
+
+      // 상단 학생 정보 입력 바인딩
+      const idInput = document.getElementById('global-student-id');
+      const nameInput = document.getElementById('global-student-name');
+      idInput.value = appState.studentId;
+      nameInput.value = appState.studentName;
+
+      idInput.addEventListener('input', e => {
+        appState.studentId = e.target.value;
+        saveAppState();
+      });
+      nameInput.addEventListener('input', e => {
+        appState.studentName = e.target.value;
+        saveAppState();
+      });
+
+      // 1단계 음파 슬라이더 바인딩
+      const wFreqSlider = document.getElementById('wave-freq-slider');
+      const wAmpSlider = document.getElementById('wave-amp-slider');
+      wFreqSlider.addEventListener('input', e => {
+        waveFreq = Number(e.target.value);
+        updateWaveReadouts();
+        if (waveOsc && waveAudioCtx) {
+          waveOsc.frequency.setTargetAtTime(waveFreq, waveAudioCtx.currentTime, 0.015);
+        }
+        drawOscilloscope();
+      });
+      wAmpSlider.addEventListener('input', e => {
+        waveAmp = Number(e.target.value);
+        updateWaveReadouts();
+        if (waveGain && waveAudioCtx) {
+          waveGain.gain.setTargetAtTime(Math.max(0.01, (waveAmp / 100) * 0.25), waveAudioCtx.currentTime, 0.015);
+        }
+        drawOscilloscope();
+      });
+      updateWaveReadouts();
+      renderQuizState();
+
+      // 2단계 아키텍처 & 변인 분류 & 가설 바인딩
+      selectArchStage(appState.selectedArchStage || 1);
+      renderVariableSorter();
+
+      const hypoVar = document.getElementById('hypo-var');
+      const hypoDir = document.getElementById('hypo-dir');
+      const hypoRat = document.getElementById('hypo-rationale');
+      hypoVar.value = appState.hypothesis.variable;
+      hypoDir.value = appState.hypothesis.direction;
+      hypoRat.value = appState.hypothesis.rationale;
+
+      hypoVar.addEventListener('change', e => { appState.hypothesis.variable = e.target.value; saveAppState(); });
+      hypoDir.addEventListener('change', e => { appState.hypothesis.direction = e.target.value; saveAppState(); });
+      hypoRat.addEventListener('input', e => { appState.hypothesis.rationale = e.target.value; saveAppState(); });
+
+      // 3단계 실험 슬라이더 & 피아노 건반 바인딩
+      const labNoiseSlider = document.getElementById('lab-noise-slider');
+      const labSampSlider = document.getElementById('lab-sampling-slider');
+      labNoiseSlider.value = appState.lab.noiseLevel;
+      labSampSlider.value = appState.lab.samplingInterval.toFixed(2);
+      document.getElementById('lab-noise-label').textContent = `${appState.lab.noiseLevel}%`;
+      document.getElementById('lab-sampling-label').textContent = `${appState.lab.samplingInterval.toFixed(2)}s`;
+      updatePresetButtonStyles();
+      renderSavedTrialsBadges();
+
+      labNoiseSlider.addEventListener('input', e => {
+        appState.lab.noiseLevel = Number(e.target.value);
+        document.getElementById('lab-noise-label').textContent = `${appState.lab.noiseLevel}%`;
+        updateLabNoiseGain();
+        saveAppState();
+      });
+
+      labSampSlider.addEventListener('input', e => {
+        appState.lab.samplingInterval = Number(e.target.value);
+        document.getElementById('lab-sampling-label').textContent = `${appState.lab.samplingInterval.toFixed(2)}s`;
+        saveAppState();
+      });
+
+      document.querySelectorAll('[data-note]').forEach(btn => {
+        const noteId = btn.getAttribute('data-note');
+        btn.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          if (isSchoolBellRunning) stopSchoolBellAutoPlay();
+          playPianoVoice(noteId);
+        });
+        btn.addEventListener('pointerup', () => {
+          if (!isSchoolBellRunning) stopPianoVoice(true);
+        });
+        btn.addEventListener('pointerleave', () => {
+          if (!isSchoolBellRunning && activePianoVoice && activePianoVoice.noteId === noteId) {
+            stopPianoVoice(true);
+          }
+        });
+      });
+
+      window.addEventListener('keydown', e => {
+        if (e.repeat || appState.currentStep !== 3) return;
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+        const noteObj = NOTE_MAP_KEY[e.key.toLowerCase()];
+        if (noteObj) {
+          e.preventDefault();
+          if (isSchoolBellRunning) stopSchoolBellAutoPlay();
+          playPianoVoice(noteObj.id);
+        }
+      });
+
+      window.addEventListener('keyup', e => {
+        if (appState.currentStep !== 3) return;
+        const noteObj = NOTE_MAP_KEY[e.key.toLowerCase()];
+        if (noteObj && activePianoVoice && activePianoVoice.noteId === noteObj.id && !isSchoolBellRunning) {
+          stopPianoVoice(true);
+        }
+      });
+
+      // 4단계 입력 바인딩
+      document.querySelectorAll('input[name="hypo-verify"]').forEach(radio => {
+        if (radio.value === appState.page4.verify) radio.checked = true;
+        radio.addEventListener('change', e => {
+          appState.page4.verify = e.target.value;
+          saveAppState();
+        });
+      });
+
+      const interpNoise = document.getElementById('interp-noise');
+      const interpSamp = document.getElementById('interp-sampling');
+      interpNoise.value = appState.page4.interpNoise;
+      interpSamp.value = appState.page4.interpSampling;
+      interpNoise.addEventListener('input', e => { appState.page4.interpNoise = e.target.value; saveAppState(); });
+      interpSamp.addEventListener('input', e => { appState.page4.interpSampling = e.target.value; saveAppState(); });
+
+      // 5단계 입력 바인딩
+      renderImprovementChips();
+      const refCause = document.getElementById('reflect-cause');
+      const refImprove = document.getElementById('reflect-improve');
+      refCause.value = appState.page5.reflectCause;
+      refImprove.value = appState.page5.reflectImprove;
+      refCause.addEventListener('input', e => { appState.page5.reflectCause = e.target.value; saveAppState(); });
+      refImprove.addEventListener('input', e => { appState.page5.reflectImprove = e.target.value; saveAppState(); });
+
+      [0, 1, 2, 3].forEach(idx => {
+        const chk = document.getElementById(`self-chk-${idx}`);
+        chk.checked = Boolean(appState.page5.checklist[idx]);
+        chk.addEventListener('change', e => {
+          appState.page5.checklist[idx] = e.target.checked;
+          saveAppState();
+        });
+      });
+
+      // 창 크기 변경 대응
+      window.addEventListener('resize', () => {
+        if (appState.currentStep === 1) drawOscilloscope();
+        if (appState.currentStep === 3) drawLabStaff();
+        if (appState.currentStep === 4) drawResultsBarChart();
+      });
+
+      // 초기 진입 페이지 활성화 및 애니메이션 루프 시작
+      goToStep(appState.currentStep || 1);
+      requestAnimationFrame(animationLoop);
+    });
+  </script>
+</body>
+</html>
