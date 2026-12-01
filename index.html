@@ -1,0 +1,2951 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소리에서 악보까지: 파장 가상실험실</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & JetBrains Mono Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 커스텀 슬라이더 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4f46e5;
+      cursor: pointer;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* 가상 피아노 건반 */
+    .piano-wrap {
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .w-key {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 85%, #e2e8f0 100%);
+      border: 1px solid #cbd5e1;
+      border-bottom: 3px solid #94a3b8;
+      border-radius: 0 0 0.5rem 0.5rem;
+      transition: transform 0.05s ease, background 0.05s ease;
+    }
+
+    .w-key:hover {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+    }
+
+    .w-key.active {
+      background: linear-gradient(180deg, #e0e7ff 0%, #c7d2fe 100%);
+      border-color: #6366f1;
+      border-bottom-width: 1.5px;
+      transform: translateY(1.5px);
+    }
+
+    .b-key {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 80%, #0f172a 100%);
+      border: 1px solid #0f172a;
+      border-bottom: 3px solid #020617;
+      border-radius: 0 0 0.4rem 0.4rem;
+      transition: transform 0.05s ease, background 0.05s ease;
+      z-index: 20;
+    }
+
+    .b-key.active {
+      background: linear-gradient(180deg, #4f46e5 0%, #3730a3 100%);
+      border-bottom-width: 1.5px;
+      transform: translateY(1.5px);
+    }
+
+    /* 스크롤바 정돈 */
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    /* A4 인쇄 전용 스타일 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 9.5pt !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-box {
+        border: 1px solid #94a3b8 !important;
+        border-radius: 8px !important;
+        padding: 8px 11px !important;
+        margin-bottom: 8px !important;
+        break-inside: avoid;
+      }
+      .print-tbl th,
+      .print-tbl td {
+        border: 1px solid #94a3b8 !important;
+        padding: 3px 6px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 비차단형 토스트 알림 컨테이너 -->
+  <div id="toast-box" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =======================================================================
+       1. 상단 슬림 고정 헤더 (타이틀, 학번/이름, 교사용 토글, 4단계 탭)
+       ======================================================================= -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-[1024px] mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- 좌측: 앱 타이틀 & 교사용 토글 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+          소리에서 악보까지: 파장 가상실험실
+        </h1>
+        <button type="button" id="btn-teacher-toggle" onclick="toggleTeacherMode()"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 transition cursor-pointer">
+          <span>교사용</span>
+          <span id="teacher-count-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono-num font-extrabold bg-indigo-600 text-white">0</span>
+        </button>
+      </div>
+
+      <!-- 우측: 학생 학번/이름 입력 -->
+      <div class="flex items-center gap-1.5">
+        <input id="stu-id" type="text" placeholder="학번"
+          class="w-20 sm:w-24 px-2.5 py-1 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:border-indigo-500" />
+        <input id="stu-name" type="text" placeholder="이름"
+          class="w-20 sm:w-24 px-2.5 py-1 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:border-indigo-500" />
+      </div>
+    </div>
+
+    <!-- 4단계 네비게이션 탭 -->
+    <nav class="max-w-[1024px] mx-auto px-3 sm:px-5 pb-2">
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" id="tab-1" onclick="goStep(1)"
+          class="py-1.5 px-2 rounded-lg text-xs font-extrabold border transition text-center cursor-pointer">
+          1. 개념 알기
+        </button>
+        <button type="button" id="tab-2" onclick="goStep(2)"
+          class="py-1.5 px-2 rounded-lg text-xs font-extrabold border transition text-center cursor-pointer">
+          2. 실험 설계
+        </button>
+        <button type="button" id="tab-3" onclick="goStep(3)"
+          class="py-1.5 px-2 rounded-lg text-xs font-extrabold border transition text-center cursor-pointer">
+          3. 가상실험
+        </button>
+        <button type="button" id="tab-4" onclick="goStep(4)"
+          class="py-1.5 px-2 rounded-lg text-xs font-extrabold border transition text-center cursor-pointer">
+          4. 결과 및 제출
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- =======================================================================
+       2. 메인 태블릿 규격 프레임 (모든 뷰 동일 크기: max-w-[1024px] md:h-[670px])
+       ======================================================================= -->
+  <main class="no-print flex-1 flex items-center justify-center p-2.5 sm:p-4">
+    <div class="w-full max-w-[1024px] md:h-[670px] bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+
+      <!-- ===================================================================
+           STEP 1: 1. 개념 알기 (파형/진동수/파장 시뮬레이터 + 개념 퀴즈 3문항)
+           =================================================================== -->
+      <section id="view-step-1" class="flex-1 h-full p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 overflow-y-auto md:overflow-hidden">
+        <!-- 좌측: 인터랙티브 음파 & 파장(λ) 시뮬레이터 -->
+        <div class="md:col-span-7 flex flex-col justify-between bg-slate-50 rounded-xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+          <!-- 상단 파형 선택 및 소리 토글 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-wave-type="sine" onclick="setWaveType('sine')"
+                class="wave-type-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer">
+                사인파
+              </button>
+              <button type="button" data-wave-type="piano" onclick="setWaveType('piano')"
+                class="wave-type-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer">
+                피아노
+              </button>
+              <button type="button" data-wave-type="recorder" onclick="setWaveType('recorder')"
+                class="wave-type-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer">
+                리코더
+              </button>
+            </div>
+
+            <button type="button" id="btn-s1-sound" onclick="toggleStep1Sound()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+              <span id="txt-s1-sound">소리 켜기</span>
+            </button>
+          </div>
+
+          <!-- 고대비 파동 & 파장(λ) 시각화 캔버스 -->
+          <div id="step1-wave-wrap" class="relative w-full h-56 md:flex-1 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+            <canvas id="step1-wave-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+          </div>
+
+          <!-- 진동수 & 진폭 슬라이더 제어 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-3 rounded-xl border border-slate-200">
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-bold text-slate-700">진동수 (220~550 Hz)</span>
+                <span id="s1-freq-val" class="font-mono-num font-extrabold text-indigo-600">261.6 Hz (도)</span>
+              </div>
+              <input id="s1-freq-slider" type="range" min="220" max="550" step="0.1" value="261.6" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1">
+                <span class="font-bold text-slate-700">진폭 (20~100%)</span>
+                <span id="s1-amp-val" class="font-mono-num font-extrabold text-emerald-600">65%</span>
+              </div>
+              <input id="s1-amp-slider" type="range" min="20" max="100" step="5" value="65" class="w-full" />
+            </div>
+          </div>
+
+          <!-- 공식 안내 한 줄 요약 -->
+          <div class="flex items-center justify-between text-[11px] bg-indigo-50/80 text-indigo-950 px-3 py-2 rounded-lg border border-indigo-200">
+            <span>공기 중 소리의 속력 <strong class="font-mono-num">343 m/s</strong> 기준</span>
+            <span class="font-mono-num font-extrabold">파장(λ) = 343 ÷ 진동수(f)</span>
+          </div>
+        </div>
+
+        <!-- 우측: 개념 확인 즉각 채점 퀴즈 3문항 -->
+        <div class="md:col-span-5 flex flex-col justify-between space-y-2.5 overflow-y-auto thin-scroll pr-0.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">개념 확인 퀴즈 (3문항)</h2>
+            <span id="s1-quiz-badge" class="text-[11px] font-mono-num font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+              점수: 0 / 3점
+            </span>
+          </div>
+
+          <!-- Q1 -->
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-800">1. 높은 음일수록 진동수와 파장은 어떻게 변할까요?</div>
+            <div class="grid grid-cols-1 gap-1" id="quiz-box-q1">
+              <button type="button" onclick="selectQuiz('q1', 0)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ① 진동수는 커지고, 파장(마루~마루 거리)은 짧아진다.
+              </button>
+              <button type="button" onclick="selectQuiz('q1', 1)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ② 진동수는 작아지고, 파장은 길어진다.
+              </button>
+              <button type="button" onclick="selectQuiz('q1', 2)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ③ 진동수와 파장 모두 변하지 않는다.
+              </button>
+            </div>
+            <div id="quiz-fb-q1" class="hidden text-[11px] px-2 py-1 rounded"></div>
+          </div>
+
+          <!-- Q2 -->
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-800">2. 진폭을 크게 조절하면 소리의 무엇이 달라질까요?</div>
+            <div class="grid grid-cols-1 gap-1" id="quiz-box-q2">
+              <button type="button" onclick="selectQuiz('q2', 0)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ① 소리의 높낮이가 한 옥타브 올라간다.
+              </button>
+              <button type="button" onclick="selectQuiz('q2', 1)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ② 파동 높이가 커지며 더 큰 소리가 나고 음높이는 같다.
+              </button>
+              <button type="button" onclick="selectQuiz('q2', 2)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ③ 파장 길이가 절반으로 줄어든다.
+              </button>
+            </div>
+            <div id="quiz-fb-q2" class="hidden text-[11px] px-2 py-1 rounded"></div>
+          </div>
+
+          <!-- Q3 -->
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+            <div class="text-xs font-extrabold text-slate-800">3. 같은 '도(261.6Hz)'를 피아노와 리코더로 연주할 때 같은 값은?</div>
+            <div class="grid grid-cols-1 gap-1" id="quiz-box-q3">
+              <button type="button" onclick="selectQuiz('q3', 0)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ① 파동의 세부 물결 모양(파형)만 똑같다.
+              </button>
+              <button type="button" onclick="selectQuiz('q3', 1)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ② 소리의 음색이 완전히 같아 구별할 수 없다.
+              </button>
+              <button type="button" onclick="selectQuiz('q3', 2)" class="q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer">
+                ③ 진동수(f)와 파장(λ)이 같아 같은 계이름으로 인식된다.
+              </button>
+            </div>
+            <div id="quiz-fb-q3" class="hidden text-[11px] px-2 py-1 rounded"></div>
+          </div>
+
+          <div class="flex justify-end pt-0.5">
+            <button type="button" onclick="goStep(2)"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition cursor-pointer">
+              다음: 2. 실험 설계 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 2: 2. 실험 설계 (탐구 질문 + 변인 선택 + 가설 빈칸/선택)
+           =================================================================== -->
+      <section id="view-step-2" class="hidden flex-1 h-full p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 overflow-y-auto md:overflow-hidden">
+        <!-- 좌측: 탐구 질문 & 변인 설정 카드 -->
+        <div class="md:col-span-5 flex flex-col justify-between bg-slate-50 rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="space-y-4">
+            <div>
+              <span class="text-[11px] font-extrabold text-indigo-600">STEP 02 · 탐구 설계</span>
+              <h2 class="text-base font-extrabold text-slate-900 mt-0.5">탐구 질문 및 변인 통제</h2>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-xl border border-indigo-200">
+              <div class="text-[11px] font-extrabold text-indigo-700 mb-1">탐구 질문</div>
+              <p class="text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
+                피아노 건반의 높낮이와 누르는 세기를 바꾸면 소리의 진동수, 파장, 그리고 악보의 음표 위치는 어떻게 달라질까?
+              </p>
+            </div>
+
+            <!-- 조작변인 선택 토글 (초기 미선택 상태) -->
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-slate-800">
+                ① 조작변인 선택 <span class="text-[11px] font-normal text-slate-500">(실험에서 다르게 할 조건 클릭)</span>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" id="var-pill-0" onclick="toggleVarPill(0)"
+                  class="px-3.5 py-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between cursor-pointer bg-white border-slate-300 text-slate-700">
+                  <span>음계 높이 (도 ~ 높은 도)</span>
+                  <span class="var-check text-[11px] font-extrabold text-slate-400">선택</span>
+                </button>
+                <button type="button" id="var-pill-1" onclick="toggleVarPill(1)"
+                  class="px-3.5 py-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between cursor-pointer bg-white border-slate-300 text-slate-700">
+                  <span>건반 세기 (진폭)</span>
+                  <span class="var-check text-[11px] font-extrabold text-slate-400">선택</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 통제변인 선택 토글 (초기 미선택 상태) -->
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-slate-800">
+                ② 통제변인 선택 <span class="text-[11px] font-normal text-slate-500">(일정하게 유지할 조건 클릭)</span>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" id="var-pill-2" onclick="toggleVarPill(2)"
+                  class="px-3.5 py-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between cursor-pointer bg-white border-slate-300 text-slate-700">
+                  <span>공기 속력 343 m/s 고정</span>
+                  <span class="var-check text-[11px] font-extrabold text-slate-400">선택</span>
+                </button>
+                <button type="button" id="var-pill-3" onclick="toggleVarPill(3)"
+                  class="px-3.5 py-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between cursor-pointer bg-white border-slate-300 text-slate-700">
+                  <span>악기 파형 통일</span>
+                  <span class="var-check text-[11px] font-extrabold text-slate-400">선택</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-500 bg-white px-3 py-2 rounded-lg border border-slate-200">
+            관찰할 결과(종속변인): 진동수(Hz), 파장 길이(m), 오선지 음표 위치
+          </div>
+        </div>
+
+        <!-- 우측: 가설 세우기 (정답 미리보기 없이 선택 드롭다운 또는 빈칸 직접 작성) -->
+        <div class="md:col-span-7 flex flex-col justify-between bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-slate-900">나의 가설 세우기</h3>
+              <span class="text-[11px] text-slate-500">선택지 고르기 또는 '직접 작성' 선택</span>
+            </div>
+
+            <!-- 가설 1 -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs sm:text-sm leading-loose text-slate-800">
+              <div class="text-xs font-extrabold text-indigo-700">가설 1. 음의 높낮이와 파장의 관계</div>
+              <p>
+                낮은 '도'에서 '높은 도'로 올라갈수록 진동수는
+                <span class="inline-flex items-center gap-1 align-middle" data-combo="h1_freq">
+                  <select class="combo-select px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="">선택</option>
+                    <option value="커지고">커지고</option>
+                    <option value="작아지고">작아지고</option>
+                    <option value="변하지 않고">변하지 않고</option>
+                    <option value="__CUSTOM__">직접 작성</option>
+                  </select>
+                  <span class="combo-custom hidden inline-flex items-center gap-1">
+                    <input type="text" placeholder="" class="combo-input w-24 px-2 py-1 rounded-lg bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                    <button type="button" onclick="resetCombo('h1_freq')" class="px-1.5 py-1 rounded bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer">선택</button>
+                  </span>
+                </span>
+                , 파장의 길이는
+                <span class="inline-flex items-center gap-1 align-middle" data-combo="h1_wave">
+                  <select class="combo-select px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="">선택</option>
+                    <option value="짧아지고">짧아지고</option>
+                    <option value="길어지고">길어지고</option>
+                    <option value="변하지 않고">변하지 않고</option>
+                    <option value="__CUSTOM__">직접 작성</option>
+                  </select>
+                  <span class="combo-custom hidden inline-flex items-center gap-1">
+                    <input type="text" placeholder="" class="combo-input w-24 px-2 py-1 rounded-lg bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                    <button type="button" onclick="resetCombo('h1_wave')" class="px-1.5 py-1 rounded bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer">선택</button>
+                  </span>
+                </span>
+                , 오선지의 음표는 점점
+                <span class="inline-flex items-center gap-1 align-middle" data-combo="h1_staff">
+                  <select class="combo-select px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="">선택</option>
+                    <option value="위쪽">위쪽</option>
+                    <option value="아래쪽">아래쪽</option>
+                    <option value="같은 자리">같은 자리</option>
+                    <option value="__CUSTOM__">직접 작성</option>
+                  </select>
+                  <span class="combo-custom hidden inline-flex items-center gap-1">
+                    <input type="text" placeholder="" class="combo-input w-24 px-2 py-1 rounded-lg bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                    <button type="button" onclick="resetCombo('h1_staff')" class="px-1.5 py-1 rounded bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer">선택</button>
+                  </span>
+                </span>
+                에 그려질 것이다.
+              </p>
+            </div>
+
+            <!-- 가설 2 -->
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs sm:text-sm leading-loose text-slate-800">
+              <div class="text-xs font-extrabold text-emerald-700">가설 2. 소리의 세기(진폭)와 음표 위치의 관계</div>
+              <p>
+                같은 건반을 더 세게 눌러 진폭이 커지면 파장의 길이는
+                <span class="inline-flex items-center gap-1 align-middle" data-combo="h2_wave">
+                  <select class="combo-select px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="">선택</option>
+                    <option value="변하지 않고">변하지 않고</option>
+                    <option value="짧아지고">짧아지고</option>
+                    <option value="길어지고">길어지고</option>
+                    <option value="__CUSTOM__">직접 작성</option>
+                  </select>
+                  <span class="combo-custom hidden inline-flex items-center gap-1">
+                    <input type="text" placeholder="" class="combo-input w-24 px-2 py-1 rounded-lg bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                    <button type="button" onclick="resetCombo('h2_wave')" class="px-1.5 py-1 rounded bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer">선택</button>
+                  </span>
+                </span>
+                , 오선지의 음표 위치는
+                <span class="inline-flex items-center gap-1 align-middle" data-combo="h2_staff">
+                  <select class="combo-select px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-500">
+                    <option value="">선택</option>
+                    <option value="달라지지 않을">달라지지 않을</option>
+                    <option value="위로 올라갈">위로 올라갈</option>
+                    <option value="아래로 내려갈">아래로 내려갈</option>
+                    <option value="__CUSTOM__">직접 작성</option>
+                  </select>
+                  <span class="combo-custom hidden inline-flex items-center gap-1">
+                    <input type="text" placeholder="" class="combo-input w-24 px-2 py-1 rounded-lg bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                    <button type="button" onclick="resetCombo('h2_staff')" class="px-1.5 py-1 rounded bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer">선택</button>
+                  </span>
+                </span>
+                것이다.
+              </p>
+            </div>
+
+            <!-- 가설 이유 자유 서술 (힌트 없는 빈칸) -->
+            <div>
+              <label for="s2-rationale" class="block text-xs font-extrabold text-slate-700 mb-1">
+                가설을 그렇게 세운 이유 (자유 작성)
+              </label>
+              <textarea id="s2-rationale" rows="2" placeholder=""
+                class="w-full p-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <button type="button" onclick="goStep(1)"
+              class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+              ← 이전
+            </button>
+            <button type="button" onclick="goStep(3)"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition cursor-pointer">
+              다음: 3. 가상실험 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 3: 3. 가상실험 (피아노 건반 + 파형 & 자동 오선지 + 8음계 기록표)
+           =================================================================== -->
+      <section id="view-step-3" class="hidden flex-1 h-full p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3.5 overflow-y-auto md:overflow-hidden">
+        <!-- 좌측 (7칸): 계측기 + 세기/자동연주 컨트롤 + 파형/오선지 캔버스 + 1옥타브 건반 -->
+        <div class="md:col-span-7 flex flex-col justify-between space-y-2.5">
+          <!-- 상단 실시간 계측 바 -->
+          <div class="grid grid-cols-3 gap-2 bg-slate-900 text-white rounded-xl px-3 py-2">
+            <div>
+              <div class="text-[10px] text-slate-400">감지된 음계</div>
+              <div id="s3-tel-note" class="text-sm sm:text-base font-extrabold text-amber-300">대기 중</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">진동수 (f)</div>
+              <div id="s3-tel-freq" class="text-sm sm:text-base font-extrabold font-mono-num text-cyan-300">--.- Hz</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400">파장 (λ = 343/f)</div>
+              <div id="s3-tel-wave" class="text-sm sm:text-base font-extrabold font-mono-num text-emerald-300">--.-- m</div>
+            </div>
+          </div>
+
+          <!-- 건반 세기 선택 & 자동 연주 / 지우기 버튼 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-1">
+              <span class="text-[11px] font-bold text-slate-600 mr-1">건반 세기:</span>
+              <button type="button" data-strength="0.3" onclick="setStrength(0.3)"
+                class="str-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer">약하게</button>
+              <button type="button" data-strength="0.65" onclick="setStrength(0.65)"
+                class="str-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer">보통</button>
+              <button type="button" data-strength="1.0" onclick="setStrength(1.0)"
+                class="str-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer">세게</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-s3-auto" onclick="toggleSchoolBell()"
+                class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition cursor-pointer">
+                학교종 자동연주
+              </button>
+              <button type="button" onclick="clearStaff()"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition cursor-pointer">
+                악보 지우기
+              </button>
+            </div>
+          </div>
+
+          <!-- 중단 나란히 배치된 2개 캔버스: 실시간 파형 & 자동 오선지 악보 -->
+          <div class="grid grid-cols-12 gap-2.5 h-44 md:flex-1 min-h-[168px]">
+            <!-- 좌: 실시간 파형 캔버스 -->
+            <div id="step3-wave-wrap" class="col-span-5 relative bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+              <canvas id="step3-wave-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+            </div>
+
+            <!-- 우: 자동 오선지 악보 캔버스 -->
+            <div id="step3-staff-wrap" class="col-span-7 relative bg-[#fffdf7] rounded-xl border border-slate-300 overflow-hidden">
+              <canvas id="step3-staff-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- 하단 1옥타브 가상 피아노 건반 (도 C4 ~ 높은 도 C5) -->
+          <div class="piano-wrap w-full h-36 sm:h-40 pt-0.5">
+            <div class="grid grid-cols-8 gap-1 h-full w-full">
+              <button type="button" data-note="C4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">도</span>
+                <span class="text-[9px] font-mono-num text-slate-500">C4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">A</span>
+              </button>
+              <button type="button" data-note="D4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">레</span>
+                <span class="text-[9px] font-mono-num text-slate-500">D4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">S</span>
+              </button>
+              <button type="button" data-note="E4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">미</span>
+                <span class="text-[9px] font-mono-num text-slate-500">E4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">D</span>
+              </button>
+              <button type="button" data-note="F4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">파</span>
+                <span class="text-[9px] font-mono-num text-slate-500">F4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">F</span>
+              </button>
+              <button type="button" data-note="G4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">솔</span>
+                <span class="text-[9px] font-mono-num text-slate-500">G4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">G</span>
+              </button>
+              <button type="button" data-note="A4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">라</span>
+                <span class="text-[9px] font-mono-num text-slate-500">A4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">H</span>
+              </button>
+              <button type="button" data-note="B4" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">시</span>
+                <span class="text-[9px] font-mono-num text-slate-500">B4</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">J</span>
+              </button>
+              <button type="button" data-note="C5" class="w-key flex flex-col justify-end items-center pb-2 cursor-pointer">
+                <span class="text-xs font-extrabold text-slate-900">높은도</span>
+                <span class="text-[9px] font-mono-num text-slate-500">C5</span>
+                <span class="mt-0.5 text-[9px] font-mono-num px-1 bg-slate-100 rounded text-slate-500">K</span>
+              </button>
+            </div>
+
+            <!-- 검은 건반 -->
+            <button type="button" data-note="C#4" style="left: 8.5%; width: 7.4%;"
+              class="b-key absolute top-0.5 h-[54%] flex flex-col justify-end items-center pb-1 text-white cursor-pointer">
+              <span class="text-[9px] font-bold">도#</span>
+            </button>
+            <button type="button" data-note="D#4" style="left: 21%; width: 7.4%;"
+              class="b-key absolute top-0.5 h-[54%] flex flex-col justify-end items-center pb-1 text-white cursor-pointer">
+              <span class="text-[9px] font-bold">레#</span>
+            </button>
+            <button type="button" data-note="F#4" style="left: 46%; width: 7.4%;"
+              class="b-key absolute top-0.5 h-[54%] flex flex-col justify-end items-center pb-1 text-white cursor-pointer">
+              <span class="text-[9px] font-bold">파#</span>
+            </button>
+            <button type="button" data-note="G#4" style="left: 58.5%; width: 7.4%;"
+              class="b-key absolute top-0.5 h-[54%] flex flex-col justify-end items-center pb-1 text-white cursor-pointer">
+              <span class="text-[9px] font-bold">솔#</span>
+            </button>
+            <button type="button" data-note="A#4" style="left: 71%; width: 7.4%;"
+              class="b-key absolute top-0.5 h-[54%] flex flex-col justify-end items-center pb-1 text-white cursor-pointer">
+              <span class="text-[9px] font-bold">라#</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 우측 (5칸): 8음계 파장 측정 기록표 + 진폭 통제 실험 확인 -->
+        <div class="md:col-span-5 flex flex-col justify-between bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5 overflow-y-auto md:overflow-hidden">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">8음계 진동수·파장 기록표</h3>
+              <span id="s3-rec-count" class="text-[11px] font-mono-num font-bold text-indigo-700">0 / 8 기록</span>
+            </div>
+
+            <div class="flex gap-1.5">
+              <button type="button" onclick="recordCurrentNoteToTable()"
+                class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold transition cursor-pointer">
+                현재 음 측정값 기록
+              </button>
+              <button type="button" onclick="fillRemainingStandardNotes()"
+                class="py-1.5 px-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition cursor-pointer">
+                나머지 표준값 채우기
+              </button>
+            </div>
+
+            <!-- 8음계 컴팩트 테이블 -->
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <table class="w-full text-[11px] text-center border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                  <tr>
+                    <th class="py-1.5 px-2">계이름</th>
+                    <th class="py-1.5 px-2">진동수 (Hz)</th>
+                    <th class="py-1.5 px-2">파장 λ (m)</th>
+                  </tr>
+                </thead>
+                <tbody id="s3-note-tbody" class="divide-y divide-slate-100">
+                  <!-- JS로 렌더링 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 진폭 변화 통제 실험 확인 -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <div class="text-[11px] font-extrabold text-slate-800">
+              세기 비교 실험: 같은 '라(A4)' 건반을 약하게 칠 때와 세게 칠 때 오선지 음표 위치는?
+            </div>
+            <div class="flex items-center gap-4 text-xs font-bold text-slate-700">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="amp-pos-check" value="같다" class="text-indigo-600" />
+                <span>같다</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="amp-pos-check" value="다르다" class="text-indigo-600" />
+                <span>다르다</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            <button type="button" onclick="goStep(2)"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition cursor-pointer">
+              ← 이전
+            </button>
+            <button type="button" onclick="goStep(4)"
+              class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition cursor-pointer">
+              다음: 4. 결과 및 제출 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           STEP 4: 4. 결과 및 제출 (요약표 + 반비례 곡선 그래프 + 3대 결론 + 제출)
+           =================================================================== -->
+      <section id="view-step-4" class="hidden flex-1 h-full p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 overflow-y-auto md:overflow-hidden">
+        <!-- 좌측 (6칸): 8음계 요약표 + 반비례 곡선 그래프 -->
+        <div class="md:col-span-6 flex flex-col justify-between bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div>
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 mb-1.5">측정 결과 요약표 (공기 중 음속 343 m/s)</h3>
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <table class="w-full text-[11px] text-center border-collapse">
+                <thead class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200">
+                  <tr>
+                    <th class="py-1.5 px-2">계이름</th>
+                    <th class="py-1.5 px-2">진동수 f (Hz)</th>
+                    <th class="py-1.5 px-2">파장 λ (m)</th>
+                    <th class="py-1.5 px-2">오선지 위치</th>
+                  </tr>
+                </thead>
+                <tbody id="s4-summary-tbody" class="divide-y divide-slate-100">
+                  <!-- JS로 렌더링 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col min-h-[185px]">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold text-slate-800">진동수(f)와 파장(λ = 343/f) 반비례 그래프</span>
+              <span class="text-[10px] font-mono-num text-indigo-700 font-bold">λ = 343 / f</span>
+            </div>
+            <div id="step4-graph-wrap" class="relative flex-1 bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <canvas id="step4-graph-canvas" class="absolute inset-0 w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측 (6칸): 3대 핵심 결론 정리 + 교사 제출 & 내보내기 버튼 -->
+        <div class="md:col-span-6 flex flex-col justify-between bg-white rounded-xl border border-slate-200 p-4 space-y-3 overflow-y-auto thin-scroll">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-slate-900">데이터 해석 및 3대 핵심 결론</h3>
+              <span class="text-[11px] text-slate-500">선택 또는 '직접 작성'</span>
+            </div>
+
+            <!-- 결론 1 -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed text-slate-800">
+              <div class="font-extrabold text-indigo-700 mb-1">결론 1. 진동수와 파장의 관계</div>
+              낮은 음에서 높은 음으로 올라갈수록 진동수(f)는
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c1_freq">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="커지고">커지고</option>
+                  <option value="작아지고">작아지고</option>
+                  <option value="일정하고">일정하고</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-20 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c1_freq')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              , 파장(λ)은
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c1_wave">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="짧아진다">짧아진다</option>
+                  <option value="길어진다">길어진다</option>
+                  <option value="변하지 않는다">변하지 않는다</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-20 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c1_wave')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              (반비례 관계).
+            </div>
+
+            <!-- 결론 2 -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed text-slate-800">
+              <div class="font-extrabold text-indigo-700 mb-1">결론 2. 한 옥타브의 수학적 규칙</div>
+              도(C4)와 한 옥타브 위 높은 도(C5)를 비교하면 진동수는
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c2_freq">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="2배">2배</option>
+                  <option value="1/2배">1/2배</option>
+                  <option value="같음">같음</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-16 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c2_freq')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              가 되고, 파장은
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c2_wave">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="1/2배">1/2배</option>
+                  <option value="2배">2배</option>
+                  <option value="같음">같음</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-16 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c2_wave')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              가 된다.
+            </div>
+
+            <!-- 결론 3 -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs leading-relaxed text-slate-800">
+              <div class="font-extrabold text-emerald-700 mb-1">결론 3. 음표 위치를 결정하는 요인</div>
+              건반 세기(진폭)를 바꾸어도 오선지 음표 위치는
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c3_pos">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="변하지 않으며">변하지 않으며</option>
+                  <option value="달라지며">달라지며</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-24 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c3_pos')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              , 음표 위치는
+              <span class="inline-flex items-center gap-1 align-middle" data-combo="c3_factor">
+                <select class="combo-select px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-bold focus:outline-none focus:border-indigo-500">
+                  <option value="">선택</option>
+                  <option value="진동수와 파장">진동수와 파장</option>
+                  <option value="소리의 크기(진폭)">소리의 크기(진폭)</option>
+                  <option value="__CUSTOM__">직접 작성</option>
+                </select>
+                <span class="combo-custom hidden inline-flex items-center gap-1">
+                  <input type="text" placeholder="" class="combo-input w-24 px-1.5 py-0.5 rounded bg-white border border-indigo-400 text-xs font-bold focus:outline-none" />
+                  <button type="button" onclick="resetCombo('c3_factor')" class="px-1 py-0.5 rounded bg-slate-200 text-[10px] font-bold cursor-pointer">선택</button>
+                </span>
+              </span>
+              에 의해 결정된다.
+            </div>
+          </div>
+
+          <!-- 제출 및 파일/인쇄 액션 영역 -->
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="submitToTeacher()"
+              class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer">
+              교사에게 제출하기
+            </button>
+
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="printStudentWorksheet()"
+                class="py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition cursor-pointer">
+                인쇄 / PDF
+              </button>
+              <button type="button" onclick="exportStudentJson()"
+                class="py-2 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold transition cursor-pointer">
+                JSON 저장
+              </button>
+              <label class="py-2 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold transition text-center cursor-pointer">
+                JSON 불러오기
+                <input type="file" accept=".json" onchange="importStudentJson(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           TEACHER VIEW: 교사용 제출함 대시보드 (동일 1024x670 프레임)
+           =================================================================== -->
+      <section id="view-teacher" class="hidden flex-1 h-full p-4 sm:p-5 flex flex-col justify-between space-y-3.5 overflow-y-auto md:overflow-hidden">
+        <!-- 상단 타이틀 & 통계 카드 -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">교사용 제출함 및 학급 탐구 현황</h2>
+              <p class="text-xs text-slate-500">학생 제출 답안을 열람하고 한 줄 피드백을 저장하거나 엑셀(CSV)로 내보낼 수 있습니다.</p>
+            </div>
+            <button type="button" onclick="toggleTeacherMode()"
+              class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition cursor-pointer">
+              ← 학생 탐구 화면으로 돌아가기
+            </button>
+          </div>
+
+          <!-- 3개 요약 통계 카드 -->
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3">
+              <div class="text-[11px] font-bold text-indigo-700">제출 인원</div>
+              <div id="t-stat-count" class="text-xl font-extrabold font-mono-num text-indigo-950 mt-0.5">0명</div>
+            </div>
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+              <div class="text-[11px] font-bold text-emerald-700">평균 개념점수</div>
+              <div id="t-stat-quiz" class="text-xl font-extrabold font-mono-num text-emerald-950 mt-0.5">0.0 / 3점</div>
+            </div>
+            <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+              <div class="text-[11px] font-bold text-amber-700">실험 완료율</div>
+              <div id="t-stat-comp" class="text-xl font-extrabold font-mono-num text-amber-950 mt-0.5">0%</div>
+            </div>
+          </div>
+
+          <!-- 도구 버튼 바 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="loadDemoStudents()"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition cursor-pointer">
+                예시 데이터 3명 불러오기
+              </button>
+              <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold transition cursor-pointer">
+                JSON 파일 일괄 업로드
+                <input type="file" accept=".json" multiple onchange="batchUploadStudentJson(event)" class="hidden" />
+              </label>
+            </div>
+
+            <button type="button" onclick="exportTeacherCsv()"
+              class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition cursor-pointer">
+              엑셀(CSV) 다운로드
+            </button>
+          </div>
+        </div>
+
+        <!-- 제출 목록 테이블 -->
+        <div class="flex-1 bg-white rounded-xl border border-slate-200 overflow-auto thin-scroll">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 font-extrabold border-b border-slate-200 sticky top-0">
+              <tr>
+                <th class="py-2.5 px-3">학번</th>
+                <th class="py-2.5 px-3">이름</th>
+                <th class="py-2.5 px-3">제출 시각</th>
+                <th class="py-2.5 px-3 text-center">개념점수</th>
+                <th class="py-2.5 px-3 text-center">측정 음계</th>
+                <th class="py-2.5 px-3 text-center">완료율</th>
+                <th class="py-2.5 px-3">교사 피드백</th>
+                <th class="py-2.5 px-3 text-center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="teacher-tbody" class="divide-y divide-slate-100">
+              <!-- JS로 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =======================================================================
+       3. 교사용 학생 답안 상세보기 모달
+       ======================================================================= -->
+  <div id="teacher-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl max-h-[88vh] rounded-2xl border border-slate-200 shadow-xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="modal-stu-title" class="text-base font-extrabold text-slate-900">학생 탐구 활동지 상세</h3>
+          <p id="modal-stu-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeTeacherModal()"
+          class="w-8 h-8 rounded-lg bg-white border border-slate-300 text-slate-600 hover:bg-slate-100 font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div id="modal-stu-body" class="p-5 overflow-y-auto space-y-3 text-xs leading-relaxed thin-scroll"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <input id="modal-feedback-input" type="text" placeholder="학생에게 남길 한 줄 피드백 입력"
+            class="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500" />
+          <button type="button" onclick="saveModalFeedback()"
+            class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer">
+            피드백 저장
+          </button>
+        </div>
+        <div class="flex items-center justify-between">
+          <button type="button" onclick="deleteSelectedSubmission()"
+            class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer">
+            제출 삭제
+          </button>
+          <button type="button" onclick="printModalStudent()"
+            class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer">
+            이 학생 활동지 A4 인쇄
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       4. A4 인쇄 전용 컨테이너
+       ======================================================================= -->
+  <div id="print-sheet" class="print-only hidden max-w-4xl mx-auto p-3 text-slate-900"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 기준 데이터 및 상태 관리
+     * =========================================================================
+     */
+    const SPEED_OF_SOUND = 343.0; // m/s (상온 공기 중 음속)
+
+    const NOTES_ALL = [
+      { id: 'C4',  kor: '도',     freq: 261.63, midi: 60, step: 0, sharp: false, key: 'a', staffPos: '가온 도 (아래 덧줄)' },
+      { id: 'C#4', kor: '도#',    freq: 277.18, midi: 61, step: 0, sharp: true,  key: 'w', staffPos: '아래 덧줄 (올림)' },
+      { id: 'D4',  kor: '레',     freq: 293.66, midi: 62, step: 1, sharp: false, key: 's', staffPos: '첫째 줄 아래 칸' },
+      { id: 'D#4', kor: '레#',    freq: 311.13, midi: 63, step: 1, sharp: true,  key: 'e', staffPos: '첫째 줄 아래 칸 (올림)' },
+      { id: 'E4',  kor: '미',     freq: 329.63, midi: 64, step: 2, sharp: false, key: 'd', staffPos: '첫째 줄' },
+      { id: 'F4',  kor: '파',     freq: 349.23, midi: 65, step: 3, sharp: false, key: 'f', staffPos: '첫째 칸' },
+      { id: 'F#4', kor: '파#',    freq: 369.99, midi: 66, step: 3, sharp: true,  key: 't', staffPos: '첫째 칸 (올림)' },
+      { id: 'G4',  kor: '솔',     freq: 392.00, midi: 67, step: 4, sharp: false, key: 'g', staffPos: '둘째 줄' },
+      { id: 'G#4', kor: '솔#',    freq: 415.30, midi: 68, step: 4, sharp: true,  key: 'y', staffPos: '둘째 줄 (올림)' },
+      { id: 'A4',  kor: '라',     freq: 440.00, midi: 69, step: 5, sharp: false, key: 'h', staffPos: '둘째 칸' },
+      { id: 'A#4', kor: '라#',    freq: 466.16, midi: 70, step: 5, sharp: true,  key: 'u', staffPos: '둘째 칸 (올림)' },
+      { id: 'B4',  kor: '시',     freq: 493.88, midi: 71, step: 6, sharp: false, key: 'j', staffPos: '셋째 줄' },
+      { id: 'C5',  kor: '높은도', freq: 523.25, midi: 72, step: 7, sharp: false, key: 'k', staffPos: '셋째 칸' }
+    ];
+
+    const NATURAL_8 = NOTES_ALL.filter(n => !n.sharp);
+    const NOTE_BY_ID = Object.fromEntries(NOTES_ALL.map(n => [n.id, n]));
+    const NOTE_BY_KEY = Object.fromEntries(NOTES_ALL.map(n => [n.key, n]));
+
+    const SCHOOL_BELL = ['G4', 'G4', 'A4', 'A4', 'G4', 'G4', 'E4'];
+
+    const QUIZ_ANSWERS = {
+      q1: { ans: 0, msg: '정답! 높은 음일수록 진동수(f)가 크고 파장(λ = 343/f)은 짧아집니다.' },
+      q2: { ans: 1, msg: '정답! 진폭은 소리의 크기(세기)만 결정하며 음높이에는 영향을 주지 않습니다.' },
+      q3: { ans: 2, msg: '정답! 파형(음색)은 다르지만 기본 진동수와 파장이 같아 같은 계이름이 됩니다.' }
+    };
+
+    const STORAGE_KEY_STUDENT = 'arduino_wavelength_student_v1';
+    const STORAGE_KEY_SUBMISSIONS = 'arduino_wavelength_submissions_v1';
+
+    let state = {
+      step: 1,
+      teacherMode: false,
+      studentId: '',
+      studentName: '',
+      quiz: { q1: null, q2: null, q3: null },
+      varsSelected: [false, false, false, false], // 초기 모두 미선택
+      combos: {
+        h1_freq: '', h1_wave: '', h1_staff: '',
+        h2_wave: '', h2_staff: '',
+        c1_freq: '', c1_wave: '',
+        c2_freq: '', c2_wave: '',
+        c3_pos: '',  c3_factor: ''
+      },
+      rationale: '',
+      measurements: {}, // { C4: { freq: 261.6, wavelength: 1.31 }, ... }
+      ampPosAnswer: '',
+      staffSnapshot: ''
+    };
+
+    let submissions = [];
+    let selectedSubmissionId = null;
+
+    /**
+     * =========================================================================
+     * 2. 로컬 저장소 동기화 및 유틸리티
+     * =========================================================================
+     */
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_STUDENT, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_STUDENT);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            ...state,
+            ...parsed,
+            quiz: { ...state.quiz, ...(parsed.quiz || {}) },
+            combos: { ...state.combos, ...(parsed.combos || {}) },
+            measurements: { ...(parsed.measurements || {}) }
+          };
+          if (!Array.isArray(state.varsSelected) || state.varsSelected.length !== 4) {
+            state.varsSelected = [false, false, false, false];
+          }
+        }
+      } catch (e) {}
+    }
+
+    function loadSubmissions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SUBMISSIONS);
+        submissions = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(submissions)) submissions = [];
+      } catch (e) {
+        submissions = [];
+      }
+      updateTeacherBadge();
+    }
+
+    function saveSubmissions() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SUBMISSIONS, JSON.stringify(submissions));
+      } catch (e) {}
+      updateTeacherBadge();
+    }
+
+    function updateTeacherBadge() {
+      const badge = document.getElementById('teacher-count-badge');
+      if (badge) badge.textContent = submissions.length;
+    }
+
+    function toast(msg, tone = 'info') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const cls = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        ok: 'bg-emerald-700 text-white border-emerald-600',
+        warn: 'bg-amber-600 text-white border-amber-500'
+      }[tone] || 'bg-slate-900 text-white border-slate-700';
+
+      const el = document.createElement('div');
+      el.className = `px-3.5 py-2 rounded-xl text-xs font-bold shadow-lg border transition-all duration-200 opacity-0 translate-y-2 ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * =========================================================================
+     * 3. 캔버스 ResizeObserver & 화면 전환 로직
+     * =========================================================================
+     */
+    const CANVAS_WRAPPERS = [
+      { wrap: 'step1-wave-wrap',  canvas: 'step1-wave-canvas',  draw: () => drawStep1Wave() },
+      { wrap: 'step3-wave-wrap',  canvas: 'step3-wave-canvas',  draw: () => drawStep3Wave() },
+      { wrap: 'step3-staff-wrap', canvas: 'step3-staff-canvas', draw: () => drawStep3Staff() },
+      { wrap: 'step4-graph-wrap', canvas: 'step4-graph-canvas', draw: () => drawStep4Graph() }
+    ];
+
+    function resizeSingleCanvas(wrapId, canvasId) {
+      const wrap = document.getElementById(wrapId);
+      const canvas = document.getElementById(canvasId);
+      if (!wrap || !canvas) return;
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    }
+
+    function resizeAndDrawAll() {
+      CANVAS_WRAPPERS.forEach(item => {
+        resizeSingleCanvas(item.wrap, item.canvas);
+        item.draw();
+      });
+    }
+
+    function initCanvasObservers() {
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            const found = CANVAS_WRAPPERS.find(c => c.wrap === entry.target.id);
+            if (found) {
+              resizeSingleCanvas(found.wrap, found.canvas);
+              found.draw();
+            }
+          }
+        });
+      });
+
+      CANVAS_WRAPPERS.forEach(item => {
+        const el = document.getElementById(item.wrap);
+        if (el) ro.observe(el);
+      });
+    }
+
+    function goStep(stepNum) {
+      stopStep1Sound();
+      stopSchoolBell();
+      forceStopPiano();
+
+      state.step = stepNum;
+      state.teacherMode = false;
+      saveState();
+      renderViewVisibility();
+    }
+
+    function toggleTeacherMode() {
+      stopStep1Sound();
+      stopSchoolBell();
+      forceStopPiano();
+
+      state.teacherMode = !state.teacherMode;
+      saveState();
+      renderViewVisibility();
+    }
+
+    function renderViewVisibility() {
+      const teacherView = document.getElementById('view-teacher');
+      const teacherBtn = document.getElementById('btn-teacher-toggle');
+
+      for (let i = 1; i <= 4; i++) {
+        const sec = document.getElementById(`view-step-${i}`);
+        const tab = document.getElementById(`tab-${i}`);
+        const isActive = (!state.teacherMode && state.step === i);
+
+        if (sec) sec.classList.toggle('hidden', !isActive);
+        if (tab) {
+          tab.className = isActive
+            ? 'py-1.5 px-2 rounded-lg text-xs font-extrabold border-2 border-indigo-600 bg-indigo-50 text-indigo-900 transition text-center cursor-pointer'
+            : 'py-1.5 px-2 rounded-lg text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition text-center cursor-pointer';
+        }
+      }
+
+      if (teacherView) teacherView.classList.toggle('hidden', !state.teacherMode);
+      if (teacherBtn) {
+        teacherBtn.className = state.teacherMode
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border-2 border-indigo-600 bg-indigo-600 text-white transition cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-300 text-slate-700 transition cursor-pointer';
+      }
+
+      requestAnimationFrame(() => {
+        resizeAndDrawAll();
+        if (state.step === 3 && !state.teacherMode) {
+          renderStep3Table();
+        } else if (state.step === 4 && !state.teacherMode) {
+          renderStep4Table();
+          drawStep4Graph();
+        } else if (state.teacherMode) {
+          loadSubmissions();
+          renderTeacherDashboard();
+        }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 4. STEP 1: 음파(파형/진동수/진폭) & 파장(λ) 시각화 시뮬레이터 + 퀴즈
+     * =========================================================================
+     */
+    let s1Ctx = null;
+    let s1Nodes = [];
+    let s1Playing = false;
+    let s1WaveType = 'sine'; // 'sine' | 'piano' | 'recorder'
+    let s1Freq = 261.6;
+    let s1Amp = 65;
+    let s1Phase = 0;
+
+    function setWaveType(type) {
+      s1WaveType = type;
+      document.querySelectorAll('.wave-type-btn').forEach(btn => {
+        const active = btn.getAttribute('data-wave-type') === type;
+        btn.className = active
+          ? 'wave-type-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 border-indigo-600 bg-indigo-600 text-white transition cursor-pointer'
+          : 'wave-type-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer';
+      });
+      if (s1Playing) startStep1Sound();
+      drawStep1Wave();
+    }
+
+    function toggleStep1Sound() {
+      if (s1Playing) stopStep1Sound();
+      else startStep1Sound();
+    }
+
+    function startStep1Sound() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!s1Ctx) s1Ctx = new AudioCtx();
+      if (s1Ctx.state === 'suspended') s1Ctx.resume();
+
+      stopStep1Sound();
+      const now = s1Ctx.currentTime;
+      const master = s1Ctx.createGain();
+      const baseGain = Math.max(0.02, (s1Amp / 100) * 0.22);
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(baseGain, now + 0.02);
+      master.connect(s1Ctx.destination);
+
+      const harmonics = s1WaveType === 'piano'
+        ? [{ mult: 1, w: 0.72 }, { mult: 2, w: 0.22 }, { mult: 3, w: 0.09 }]
+        : s1WaveType === 'recorder'
+        ? [{ mult: 1, w: 0.88 }, { mult: 3, w: 0.14 }]
+        : [{ mult: 1, w: 1.0 }];
+
+      s1Nodes = [master];
+      harmonics.forEach(h => {
+        const osc = s1Ctx.createOscillator();
+        const g = s1Ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(s1Freq * h.mult, now);
+        g.gain.setValueAtTime(h.w, now);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now);
+        s1Nodes.push(osc, g);
+      });
+
+      s1Playing = true;
+      const btn = document.getElementById('btn-s1-sound');
+      const txt = document.getElementById('txt-s1-sound');
+      if (btn && txt) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer';
+        txt.textContent = '소리 끄기';
+      }
+    }
+
+    function stopStep1Sound() {
+      if (s1Nodes.length > 0 && s1Ctx) {
+        const now = s1Ctx.currentTime;
+        const master = s1Nodes[0];
+        try {
+          master.gain.cancelScheduledValues(now);
+          master.gain.setTargetAtTime(0.0001, now, 0.015);
+        } catch (e) {}
+        s1Nodes.slice(1).forEach(n => {
+          if (typeof n.stop === 'function') {
+            try { n.stop(now + 0.05); } catch (e) {}
+          }
+        });
+      }
+      s1Nodes = [];
+      s1Playing = false;
+
+      const btn = document.getElementById('btn-s1-sound');
+      const txt = document.getElementById('txt-s1-sound');
+      if (btn && txt) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs transition cursor-pointer';
+        txt.textContent = '소리 켜기';
+      }
+    }
+
+    function getNearestKoreanNote(freq) {
+      const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+      const names = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
+      return names[((midi % 12) + 12) % 12];
+    }
+
+    function evalWaveShape(theta, type) {
+      if (type === 'piano') {
+        return (Math.sin(theta) + 0.30 * Math.sin(2 * theta) + 0.14 * Math.sin(3 * theta)) / 1.28;
+      }
+      if (type === 'recorder') {
+        return (Math.sin(theta) + 0.16 * Math.sin(3 * theta)) / 1.1;
+      }
+      return Math.sin(theta);
+    }
+
+    /**
+     * 1단계 고대비 캔버스: 파동 + 상단 수치 배지 + 밝은 호박색 파장(λ) 마루~마루 화살표 + 진폭 높이 표시
+     */
+    function drawStep1Wave() {
+      const canvas = document.getElementById('step1-wave-canvas');
+      if (!canvas || state.teacherMode || state.step !== 1) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      if (w <= 0 || h <= 0) return;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // 고대비 다크 배경
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 22;
+      const padR = 22;
+      const padT = 46;
+      const padB = 20;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const midY = padT + plotH / 2;
+
+      // 미세 격자선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      for (let gx = padL; gx <= padL + plotW; gx += 40) {
+        ctx.beginPath();
+        ctx.moveTo(gx, padT);
+        ctx.lineTo(gx, padT + plotH);
+        ctx.stroke();
+      }
+
+      // 중심 기준선 (y = 0)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padL, midY);
+      ctx.lineTo(padL + plotW, midY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const wavelengthM = SPEED_OF_SOUND / s1Freq;
+      // 화면 가로 폭(12ms 창) 내 사이클 수: 220Hz -> 2.64주기, 550Hz -> 6.6주기 (항상 2개 이상의 마루가 선명하게 보임)
+      const timeWindowSec = 0.012;
+      const cyclesInView = s1Freq * timeWindowSec;
+      const ampPx = (plotH * 0.42) * (s1Amp / 100);
+
+      // 파동 그리기 및 마루(Crest) 좌표 수집
+      const crests = [];
+      let prevY = null;
+      let prevSlope = null;
+
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px++) {
+        const ratio = px / plotW;
+        const theta = ratio * cyclesInView * Math.PI * 2 - s1Phase;
+        const normVal = evalWaveShape(theta, s1WaveType);
+        const y = midY - normVal * ampPx;
+
+        if (px === 0) {
+          ctx.moveTo(padL + px, y);
+        } else {
+          ctx.lineTo(padL + px, y);
+          const slope = y - prevY; // 화면 좌표상 음수면 상승, 양수면 하강
+          if (prevSlope !== null && prevSlope <= 0 && slope > 0 && normVal > 0.5) {
+            crests.push({ x: padL + px - 0.5, y: prevY });
+          }
+          prevSlope = slope;
+        }
+        prevY = y;
+      }
+
+      ctx.strokeStyle = s1Playing ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // 상단 좌측 수치 배지: 진동수(f) 및 파장(λ)
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(12, 10, 128, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`f = ${s1Freq.toFixed(1)} Hz`, 20, 25);
+
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(146, 10, 134, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`λ = ${wavelengthM.toFixed(2)} m`, 154, 25);
+
+      // 두 이웃한 마루(Crest 0 -> Crest 1) 사이 파장(λ) 양방향 화살표 & 수직 점선 보조선
+      if (crests.length >= 2) {
+        const c1 = crests[0];
+        const c2 = crests[1];
+        const arrowY = padT - 6;
+
+        // 수직 점선 보조선
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1.2;
+        [c1, c2].forEach(c => {
+          ctx.beginPath();
+          ctx.moveTo(c.x, arrowY);
+          ctx.lineTo(c.x, c.y);
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        // 마루 꼭짓점 노란 점
+        ctx.fillStyle = '#fbbf24';
+        [c1, c2].forEach(c => {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 양방향 화살표
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c1.x, arrowY);
+        ctx.lineTo(c2.x, arrowY);
+        ctx.stroke();
+
+        // 화살촉 좌/우
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(c1.x, arrowY);
+        ctx.lineTo(c1.x + 6, arrowY - 3.5);
+        ctx.lineTo(c1.x + 6, arrowY + 3.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(c2.x, arrowY);
+        ctx.lineTo(c2.x - 6, arrowY - 3.5);
+        ctx.lineTo(c2.x - 6, arrowY + 3.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // 라벨: 파장 λ = X.XX m (마루~마루)
+        const midX = (c1.x + c2.x) / 2;
+        const label = `파장 λ = ${wavelengthM.toFixed(2)} m (마루~마루)`;
+        ctx.font = 'bold 11px "Pretendard", sans-serif';
+        const textW = ctx.measureText(label).width;
+        const boxW = textW + 12;
+        const boxX = Math.max(8, Math.min(w - boxW - 8, midX - boxW / 2));
+
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.roundRect(boxX, arrowY - 22, boxW, 17, 5);
+        ctx.fill();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, boxX + boxW / 2, arrowY - 10);
+
+        // 진폭 높이 표시 마커 (첫 번째 마루에서 중심선까지)
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(c1.x + 8, midY);
+        ctx.lineTo(c1.x + 8, c1.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = 'bold 10px "Pretendard", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`진폭 ${s1Amp}%`, c1.x + 12, (midY + c1.y) / 2 + 3);
+      }
+
+      ctx.restore();
+    }
+
+    function selectQuiz(qKey, choiceIdx) {
+      state.quiz[qKey] = choiceIdx;
+      saveState();
+      renderQuizUI();
+    }
+
+    function renderQuizUI() {
+      let score = 0;
+      ['q1', 'q2', 'q3'].forEach(qKey => {
+        const picked = state.quiz[qKey];
+        const meta = QUIZ_ANSWERS[qKey];
+        const box = document.getElementById(`quiz-box-${qKey}`);
+        const fb = document.getElementById(`quiz-fb-${qKey}`);
+        if (!box || !fb) return;
+
+        box.querySelectorAll('.q-opt').forEach((btn, idx) => {
+          btn.className = 'q-opt text-left text-[11px] px-2.5 py-1.5 rounded-lg border transition cursor-pointer ';
+          if (picked === null) {
+            btn.className += 'bg-white border-slate-200 hover:border-indigo-400 text-slate-700';
+          } else if (idx === meta.ans) {
+            btn.className += 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold';
+          } else if (idx === picked) {
+            btn.className += 'bg-rose-50 border-rose-500 text-rose-900 font-bold';
+          } else {
+            btn.className += 'bg-white border-slate-200 text-slate-400';
+          }
+        });
+
+        if (picked !== null) {
+          fb.classList.remove('hidden');
+          if (picked === meta.ans) {
+            score++;
+            fb.className = 'text-[11px] px-2 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold';
+            fb.textContent = meta.msg;
+          } else {
+            fb.className = 'text-[11px] px-2 py-1 rounded bg-rose-50 text-rose-800 font-semibold';
+            fb.textContent = '다시 생각해 보세요! ' + meta.msg;
+          }
+        } else {
+          fb.classList.add('hidden');
+        }
+      });
+
+      const badge = document.getElementById('s1-quiz-badge');
+      if (badge) badge.textContent = `점수: ${score} / 3점`;
+    }
+
+    /**
+     * =========================================================================
+     * 5. STEP 2: 실험 설계 (변인 토글 및 드롭다운/직접작성 콤보 필드)
+     * =========================================================================
+     */
+    function toggleVarPill(idx) {
+      state.varsSelected[idx] = !state.varsSelected[idx];
+      saveState();
+      renderVarPills();
+    }
+
+    function renderVarPills() {
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`var-pill-${i}`);
+        if (!btn) continue;
+        const active = !!state.varsSelected[i];
+        const chk = btn.querySelector('.var-check');
+        if (active) {
+          btn.className = 'px-3.5 py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-950 text-xs font-extrabold text-left transition flex items-center justify-between cursor-pointer';
+          if (chk) {
+            chk.textContent = '✓ 선택됨';
+            chk.className = 'var-check text-[11px] font-extrabold text-indigo-600';
+          }
+        } else {
+          btn.className = 'px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold text-left transition flex items-center justify-between cursor-pointer';
+          if (chk) {
+            chk.textContent = '선택';
+            chk.className = 'var-check text-[11px] font-extrabold text-slate-400';
+          }
+        }
+      }
+    }
+
+    function initComboFields() {
+      document.querySelectorAll('[data-combo]').forEach(wrap => {
+        const key = wrap.getAttribute('data-combo');
+        const sel = wrap.querySelector('.combo-select');
+        const customBox = wrap.querySelector('.combo-custom');
+        const inp = wrap.querySelector('.combo-input');
+
+        // 저장된 값 복원
+        const saved = state.combos[key] || '';
+        const optionVals = Array.from(sel.options).map(o => o.value).filter(v => v && v !== '__CUSTOM__');
+        if (!saved) {
+          sel.value = '';
+          sel.classList.remove('hidden');
+          customBox.classList.add('hidden');
+        } else if (optionVals.includes(saved)) {
+          sel.value = saved;
+          sel.classList.remove('hidden');
+          customBox.classList.add('hidden');
+        } else {
+          sel.classList.add('hidden');
+          customBox.classList.remove('hidden');
+          inp.value = saved;
+        }
+
+        sel.addEventListener('change', () => {
+          if (sel.value === '__CUSTOM__') {
+            sel.classList.add('hidden');
+            customBox.classList.remove('hidden');
+            inp.value = '';
+            inp.focus();
+            state.combos[key] = '';
+          } else {
+            state.combos[key] = sel.value;
+          }
+          saveState();
+        });
+
+        inp.addEventListener('input', () => {
+          state.combos[key] = inp.value;
+          saveState();
+        });
+      });
+    }
+
+    function resetCombo(key) {
+      const wrap = document.querySelector(`[data-combo="${key}"]`);
+      if (!wrap) return;
+      const sel = wrap.querySelector('.combo-select');
+      const customBox = wrap.querySelector('.combo-custom');
+      const inp = wrap.querySelector('.combo-input');
+      sel.value = '';
+      inp.value = '';
+      customBox.classList.add('hidden');
+      sel.classList.remove('hidden');
+      state.combos[key] = '';
+      saveState();
+    }
+
+    /**
+     * =========================================================================
+     * 6. STEP 3: 가상실험 (피아노 연주, 최소 380ms 유지, 파형 & 자동 오선지)
+     * =========================================================================
+     */
+    let s3Ctx = null;
+    let s3Voice = null;
+    let s3Strength = 0.65;
+    let s3CurrentNote = null;
+    let s3VisualNote = null;
+    let s3VisualAmp = 0.65;
+    let s3VisualPhase = 0;
+    let s3HoldUntil = 0;
+    let s3HoldTimer = null;
+    let s3PhysicallyDown = false;
+    let staffNotes = [];
+    let schoolBellRunning = false;
+    let schoolBellTimers = [];
+
+    function setStrength(val) {
+      s3Strength = val;
+      document.querySelectorAll('.str-btn').forEach(btn => {
+        const active = Number(btn.getAttribute('data-strength')) === val;
+        btn.className = active
+          ? 'str-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold border-2 border-indigo-600 bg-indigo-600 text-white transition cursor-pointer'
+          : 'str-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer';
+      });
+    }
+
+    function ensureS3Audio() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!s3Ctx) s3Ctx = new AudioCtx();
+      if (s3Ctx.state === 'suspended') s3Ctx.resume();
+    }
+
+    /**
+     * 피아노 건반 입력 처리:
+     * - 즉시 Web Audio 피아노 사운드 출력
+     * - 최소 380ms 동안 활성 상태(파형 및 계측기) 유지
+     * - 오선지에 음표 즉시 추가
+     */
+    function playPianoKey(noteId) {
+      const note = NOTE_BY_ID[noteId];
+      if (!note) return;
+
+      ensureS3Audio();
+      killS3Oscillator();
+
+      const now = s3Ctx.currentTime;
+      const osc1 = s3Ctx.createOscillator();
+      const osc2 = s3Ctx.createOscillator();
+      const g2 = s3Ctx.createGain();
+      const master = s3Ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(note.freq, now);
+      osc2.frequency.setValueAtTime(note.freq * 2, now);
+      g2.gain.setValueAtTime(0.18, now);
+
+      const peakGain = 0.08 + s3Strength * 0.24;
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.exponentialRampToValueAtTime(peakGain, now + 0.012);
+
+      osc1.connect(master);
+      osc2.connect(g2);
+      g2.connect(master);
+      master.connect(s3Ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+
+      s3Voice = { osc1, osc2, master, noteId };
+      s3CurrentNote = note;
+      s3VisualNote = note;
+      s3VisualAmp = s3Strength;
+      s3PhysicallyDown = true;
+      s3HoldUntil = performance.now() + 380; // 최소 380ms 지속 보장
+
+      // 텔레메트리 업데이트
+      const wl = SPEED_OF_SOUND / note.freq;
+      document.getElementById('s3-tel-note').textContent = `${note.kor} (${note.id})`;
+      document.getElementById('s3-tel-freq').textContent = `${note.freq.toFixed(1)} Hz`;
+      document.getElementById('s3-tel-wave').textContent = `${wl.toFixed(2)} m`;
+
+      // 오선지에 음표 추가 (최대 14개 유지)
+      if (staffNotes.length >= 14) {
+        staffNotes = staffNotes.slice(7);
+      }
+      staffNotes.push(note);
+      drawStep3Staff();
+      drawStep3Wave();
+
+      // 건반 하이라이트
+      document.querySelectorAll('[data-note]').forEach(el => el.classList.remove('active'));
+      const btn = document.querySelector(`[data-note="${noteId}"]`);
+      if (btn) btn.classList.add('active');
+    }
+
+    function releasePianoKey(noteId) {
+      if (s3Voice && s3Voice.noteId !== noteId) return;
+      s3PhysicallyDown = false;
+      const remain = s3HoldUntil - performance.now();
+      if (remain > 0) {
+        if (s3HoldTimer) clearTimeout(s3HoldTimer);
+        s3HoldTimer = setTimeout(() => {
+          if (!s3PhysicallyDown) finishS3Note();
+        }, remain);
+      } else {
+        finishS3Note();
+      }
+    }
+
+    function finishS3Note() {
+      killS3Oscillator();
+      s3VisualNote = null;
+      document.querySelectorAll('[data-note]').forEach(el => el.classList.remove('active'));
+      drawStep3Wave();
+    }
+
+    function forceStopPiano() {
+      s3PhysicallyDown = false;
+      if (s3HoldTimer) {
+        clearTimeout(s3HoldTimer);
+        s3HoldTimer = null;
+      }
+      killS3Oscillator();
+      s3VisualNote = null;
+      document.querySelectorAll('[data-note]').forEach(el => el.classList.remove('active'));
+    }
+
+    function killS3Oscillator() {
+      if (s3HoldTimer) {
+        clearTimeout(s3HoldTimer);
+        s3HoldTimer = null;
+      }
+      if (s3Voice && s3Ctx) {
+        const now = s3Ctx.currentTime;
+        try {
+          s3Voice.master.gain.cancelScheduledValues(now);
+          s3Voice.master.gain.setTargetAtTime(0.0001, now, 0.018);
+          s3Voice.osc1.stop(now + 0.05);
+          s3Voice.osc2.stop(now + 0.05);
+        } catch (e) {}
+      }
+      s3Voice = null;
+    }
+
+    function clearStaff() {
+      staffNotes = [];
+      drawStep3Staff();
+      toast('오선지를 지웠습니다.', 'info');
+    }
+
+    function toggleSchoolBell() {
+      if (schoolBellRunning) stopSchoolBell();
+      else startSchoolBell();
+    }
+
+    function startSchoolBell() {
+      ensureS3Audio();
+      stopSchoolBell();
+      staffNotes = [];
+      drawStep3Staff();
+
+      schoolBellRunning = true;
+      const btn = document.getElementById('btn-s3-auto');
+      if (btn) {
+        btn.className = 'px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold transition cursor-pointer';
+        btn.textContent = '연주 중지';
+      }
+
+      SCHOOL_BELL.forEach((nid, i) => {
+        const t1 = setTimeout(() => {
+          if (!schoolBellRunning) return;
+          playPianoKey(nid);
+        }, i * 440);
+        const t2 = setTimeout(() => {
+          if (!schoolBellRunning) return;
+          finishS3Note();
+        }, i * 440 + 385);
+        schoolBellTimers.push(t1, t2);
+      });
+
+      const tEnd = setTimeout(() => {
+        stopSchoolBell();
+        toast('학교종 자동연주가 완료되었습니다.', 'ok');
+      }, SCHOOL_BELL.length * 440 + 60);
+      schoolBellTimers.push(tEnd);
+    }
+
+    function stopSchoolBell() {
+      schoolBellRunning = false;
+      schoolBellTimers.forEach(t => clearTimeout(t));
+      schoolBellTimers = [];
+      forceStopPiano();
+      const btn = document.getElementById('btn-s3-auto');
+      if (btn) {
+        btn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition cursor-pointer';
+        btn.textContent = '학교종 자동연주';
+      }
+    }
+
+    /**
+     * 3단계 실시간 파형 캔버스 렌더링
+     */
+    function drawStep3Wave() {
+      const canvas = document.getElementById('step3-wave-canvas');
+      if (!canvas || state.teacherMode || state.step !== 3) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      if (w <= 0 || h <= 0) return;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, w, h);
+
+      const midY = h / 2 + 6;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(10, midY);
+      ctx.lineTo(w - 10, midY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 10px "Pretendard", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('실시간 음파 모양', 10, 15);
+
+      if (!s3VisualNote) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px "Pretendard", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('건반을 누르면 파동이 나타납니다', w / 2, midY + 4);
+        ctx.restore();
+        return;
+      }
+
+      const freq = s3VisualNote.freq;
+      const wl = SPEED_OF_SOUND / freq;
+      const cycles = freq * 0.011;
+      const ampPx = (h * 0.34) * s3VisualAmp;
+      const padX = 12;
+      const plotW = w - padX * 2;
+
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px++) {
+        const theta = (px / plotW) * cycles * Math.PI * 2 - s3VisualPhase;
+        const val = evalWaveShape(theta, 'piano');
+        const y = midY - val * ampPx;
+        if (px === 0) ctx.moveTo(padX + px, y);
+        else ctx.lineTo(padX + px, y);
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`λ = ${wl.toFixed(2)}m`, w - 10, 15);
+
+      ctx.restore();
+    }
+
+    /**
+     * 3단계 자동 오선지 악보 캔버스 렌더링 (2줄 높은음자리표)
+     */
+    function drawStep3Staff() {
+      const canvas = document.getElementById('step3-staff-canvas');
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      if (w <= 0 || h <= 0) return;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(0, 0, w, h);
+
+      const rows = 2;
+      const rowH = h / rows;
+      const spacing = 6.5;
+      const leftM = 12;
+      const rightM = 12;
+      const clefW = 32;
+
+      for (let r = 0; r < rows; r++) {
+        const bottomY = r * rowH + rowH * 0.68;
+
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1;
+        for (let l = 0; l < 5; l++) {
+          const y = bottomY - l * spacing;
+          ctx.beginPath();
+          ctx.moveTo(leftM, y);
+          ctx.lineTo(w - rightM, y);
+          ctx.stroke();
+        }
+
+        // 세로 끝선
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(leftM, bottomY - 4 * spacing);
+        ctx.lineTo(leftM, bottomY);
+        ctx.moveTo(w - rightM, bottomY - 4 * spacing);
+        ctx.lineTo(w - rightM, bottomY);
+        ctx.stroke();
+
+        // 높은음자리표
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '32px serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('𝄞', leftM + 2, bottomY + 2);
+
+        const rowNotes = staffNotes.slice(r * 7, r * 7 + 7);
+        const slotW = (w - leftM - rightM - clefW - 6) / 7;
+
+        rowNotes.forEach((n, idx) => {
+          const cx = leftM + clefW + slotW * (idx + 0.5);
+          const cy = bottomY - (n.step - 2) * (spacing / 2);
+
+          // 가온 도(C4) 덧줄
+          if (n.step <= 0) {
+            const ly = bottomY + spacing;
+            ctx.strokeStyle = '#312e81';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(cx - 9, ly);
+            ctx.lineTo(cx + 9, ly);
+            ctx.stroke();
+          }
+
+          if (n.sharp) {
+            ctx.fillStyle = '#312e81';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('♯', cx - 6, cy + 3);
+          }
+
+          // 음표 머리
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.3);
+          ctx.fillStyle = '#312e81';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.2, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // 음표 기둥
+          ctx.strokeStyle = '#312e81';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          if (n.step >= 6) {
+            ctx.moveTo(cx - 4.6, cy + 1);
+            ctx.lineTo(cx - 4.6, cy + 20);
+          } else {
+            ctx.moveTo(cx + 4.6, cy - 1);
+            ctx.lineTo(cx + 4.6, cy - 20);
+          }
+          ctx.stroke();
+
+          // 계이름 라벨
+          ctx.fillStyle = '#312e81';
+          ctx.font = 'bold 9px "Pretendard", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(n.kor, cx, bottomY + 16);
+        });
+      }
+
+      if (staffNotes.length === 0) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px "Pretendard", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('피아노 건반을 누르면 오선지에 음표가 자동으로 그려집니다', w / 2, h / 2 + 3);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * 3단계 8음계 기록표 제어
+     */
+    function recordCurrentNoteToTable() {
+      if (!s3CurrentNote) {
+        toast('먼저 피아노 건반을 눌러 음을 연주해 주세요!', 'warn');
+        return;
+      }
+      if (s3CurrentNote.sharp) {
+        toast('표에는 기본 8음계(도·레·미·파·솔·라·시·높은도)를 기록합니다.', 'warn');
+        return;
+      }
+      const f = Number(s3CurrentNote.freq.toFixed(1));
+      const wl = Number((SPEED_OF_SOUND / s3CurrentNote.freq).toFixed(2));
+      state.measurements[s3CurrentNote.id] = { freq: f, wavelength: wl };
+      saveState();
+      renderStep3Table();
+      toast(`[${s3CurrentNote.kor}] 진동수 ${f}Hz, 파장 ${wl}m 기록 완료!`, 'ok');
+    }
+
+    function fillRemainingStandardNotes() {
+      NATURAL_8.forEach(n => {
+        if (!state.measurements[n.id]) {
+          state.measurements[n.id] = {
+            freq: Number(n.freq.toFixed(1)),
+            wavelength: Number((SPEED_OF_SOUND / n.freq).toFixed(2))
+          };
+        }
+      });
+      saveState();
+      renderStep3Table();
+      toast('미기록 음계에 표준 진동수와 파장 값을 채웠습니다.', 'info');
+    }
+
+    function renderStep3Table() {
+      const tbody = document.getElementById('s3-note-tbody');
+      const countEl = document.getElementById('s3-rec-count');
+      if (!tbody) return;
+
+      tbody.innerHTML = '';
+      let count = 0;
+
+      NATURAL_8.forEach(n => {
+        const rec = state.measurements[n.id];
+        if (rec) count++;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 px-2 font-extrabold text-slate-800">${n.kor} <span class="text-[10px] font-mono-num text-slate-400">${n.id}</span></td>
+          <td class="py-1.5 px-2 font-mono-num ${rec ? 'font-bold text-indigo-700' : 'text-slate-400'}">
+            ${rec ? rec.freq.toFixed(1) : '-'}
+          </td>
+          <td class="py-1.5 px-2 font-mono-num ${rec ? 'font-bold text-emerald-700' : 'text-slate-400'}">
+            ${rec ? rec.wavelength.toFixed(2) : '-'}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (countEl) countEl.textContent = `${count} / 8 기록`;
+    }
+
+    /**
+     * =========================================================================
+     * 7. STEP 4: 실험 결과 요약표 & λ = 343/f 반비례 그래프 & 제출/인쇄
+     * =========================================================================
+     */
+    function renderStep4Table() {
+      const tbody = document.getElementById('s4-summary-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      NATURAL_8.forEach(n => {
+        const rec = state.measurements[n.id];
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 px-2 font-extrabold text-slate-800">${n.kor} (${n.id})</td>
+          <td class="py-1.5 px-2 font-mono-num ${rec ? 'font-bold text-indigo-700' : 'text-slate-400'}">${rec ? rec.freq.toFixed(1) + ' Hz' : '미측정'}</td>
+          <td class="py-1.5 px-2 font-mono-num ${rec ? 'font-bold text-emerald-700' : 'text-slate-400'}">${rec ? rec.wavelength.toFixed(2) + ' m' : '미측정'}</td>
+          <td class="py-1.5 px-2 text-slate-600">${n.staffPos}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function drawStep4Graph() {
+      const canvas = document.getElementById('step4-graph-canvas');
+      if (!canvas || state.teacherMode || state.step !== 4) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      if (w <= 0 || h <= 0) return;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 40;
+      const padR = 16;
+      const padT = 16;
+      const padB = 28;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      const minF = 240;
+      const maxF = 550;
+      const minL = 0.5;
+      const maxL = 1.5;
+
+      const toX = f => padL + ((f - minF) / (maxF - minF)) * plotW;
+      const toY = l => padT + (1 - (l - minL) / (maxL - minL)) * plotH;
+
+      // Y축 파장 눈금
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      [0.6, 0.9, 1.2, 1.5].forEach(l => {
+        const y = toY(l);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(`${l.toFixed(1)}m`, padL - 5, y + 3);
+      });
+
+      // X축 진동수 눈금
+      ctx.textAlign = 'center';
+      [260, 350, 440, 520].forEach(f => {
+        const x = toX(f);
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(`${f}Hz`, x, h - 8);
+      });
+
+      // 이론 반비례 곡선 (λ = 343 / f)
+      ctx.beginPath();
+      for (let f = minF; f <= maxF; f += 2) {
+        const l = SPEED_OF_SOUND / f;
+        const x = toX(f);
+        const y = toY(l);
+        if (f === minF) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 학생이 측정한 음계 점 찍기
+      NATURAL_8.forEach(n => {
+        const rec = state.measurements[n.id];
+        if (!rec) return;
+        const x = toX(rec.freq);
+        const y = toY(rec.wavelength);
+
+        ctx.fillStyle = '#4f46e5';
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e1b4b';
+        ctx.font = 'bold 10px "Pretendard", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.kor, x, y - 7);
+      });
+
+      ctx.restore();
+    }
+
+    function captureStaffSnapshot() {
+      const canvas = document.getElementById('step3-staff-canvas');
+      if (!canvas) return state.staffSnapshot || '';
+      try {
+        if (canvas.width === 0) resizeSingleCanvas('step3-staff-wrap', 'step3-staff-canvas');
+        drawStep3Staff();
+        const url = canvas.toDataURL('image/png');
+        state.staffSnapshot = url;
+        return url;
+      } catch (e) {
+        return state.staffSnapshot || '';
+      }
+    }
+
+    function calcCompletionPct() {
+      let done = 0;
+      const total = 10;
+      if (Object.values(state.quiz).some(v => v !== null)) done++;
+      if (state.varsSelected.some(Boolean)) done++;
+      if (state.combos.h1_freq && state.combos.h1_wave) done++;
+      if (state.combos.h2_wave && state.combos.h2_staff) done++;
+      const mCount = Object.keys(state.measurements).length;
+      if (mCount >= 1) done++;
+      if (mCount >= 6) done++;
+      if (state.ampPosAnswer) done++;
+      if (state.combos.c1_freq && state.combos.c1_wave) done++;
+      if (state.combos.c2_freq && state.combos.c2_wave) done++;
+      if (state.combos.c3_pos && state.combos.c3_factor) done++;
+      return Math.round((done / total) * 100);
+    }
+
+    function calcQuizScore() {
+      let s = 0;
+      ['q1', 'q2', 'q3'].forEach(k => {
+        if (state.quiz[k] === QUIZ_ANSWERS[k].ans) s++;
+      });
+      return s;
+    }
+
+    function submitToTeacher() {
+      const sid = (state.studentId || '').trim();
+      const sname = (state.studentName || '').trim();
+      if (!sid || !sname) {
+        toast('상단 입력창에 학번과 이름을 먼저 입력해 주세요!', 'warn');
+        return;
+      }
+
+      const snap = captureStaffSnapshot();
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const record = {
+        id: `${sid}_${sname}`,
+        studentId: sid,
+        studentName: sname,
+        submittedAt: timeStr,
+        quizScore: calcQuizScore(),
+        measuredCount: Object.keys(state.measurements).length,
+        completionPct: calcCompletionPct(),
+        varsSelected: [...state.varsSelected],
+        combos: { ...state.combos },
+        rationale: state.rationale,
+        measurements: JSON.parse(JSON.stringify(state.measurements)),
+        ampPosAnswer: state.ampPosAnswer,
+        staffSnapshot: snap,
+        feedback: ''
+      };
+
+      const existingIdx = submissions.findIndex(item => item.id === record.id);
+      if (existingIdx >= 0) {
+        record.feedback = submissions[existingIdx].feedback || '';
+        submissions[existingIdx] = record;
+      } else {
+        submissions.unshift(record);
+      }
+
+      saveSubmissions();
+      saveState();
+      toast(`${sid} ${sname} 학생의 탐구 활동지가 교사 제출함으로 전송되었습니다!`, 'ok');
+    }
+
+    function exportStudentJson() {
+      captureStaffSnapshot();
+      const payload = {
+        app: '소리에서 악보까지: 파장 가상실험실',
+        exportedAt: new Date().toISOString(),
+        data: state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const fname = `${state.studentId || '학생'}_${state.studentName || '활동지'}_파장가상실험.json`;
+      a.href = url;
+      a.download = fname;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('JSON 파일로 저장되었습니다.', 'ok');
+    }
+
+    function importStudentJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const data = parsed.data || parsed;
+          state = {
+            ...state,
+            ...data,
+            quiz: { ...state.quiz, ...(data.quiz || {}) },
+            combos: { ...state.combos, ...(data.combos || {}) },
+            measurements: { ...(data.measurements || {}) }
+          };
+          saveState();
+          syncAllInputsFromState();
+          renderViewVisibility();
+          toast('저장된 JSON 활동지를 불러왔습니다.', 'ok');
+        } catch (err) {
+          toast('올바른 활동지 JSON 파일이 아닙니다.', 'warn');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /**
+     * =========================================================================
+     * 8. A4 활동지 인쇄 (학생 본인 & 교사용 상세 학생)
+     * =========================================================================
+     */
+    function buildPrintableHtml(sub) {
+      const varNames = ['음계 높이 (도~높은 도)', '건반 세기 (진폭)', '공기 속력 343 m/s 고정', '악기 파형 통일'];
+      const pickedVars = varNames.filter((_, i) => sub.varsSelected && sub.varsSelected[i]);
+      const c = sub.combos || {};
+
+      const rowsHtml = NATURAL_8.map(n => {
+        const m = sub.measurements && sub.measurements[n.id];
+        return `
+          <tr>
+            <td class="font-bold text-center">${n.kor} (${n.id})</td>
+            <td class="font-mono-num text-center">${m ? m.freq.toFixed(1) + ' Hz' : '-'}</td>
+            <td class="font-mono-num text-center">${m ? m.wavelength.toFixed(2) + ' m' : '-'}</td>
+            <td class="text-center">${n.staffPos}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const staffImg = sub.staffSnapshot
+        ? `<img src="${sub.staffSnapshot}" alt="기록된 오선지 악보" class="w-full max-h-28 object-contain border border-slate-300 rounded mt-1" />`
+        : '<div class="text-xs text-slate-400 mt-1">(기록된 오선지 악보 없음)</div>';
+
+      return `
+        <div class="border-b-2 border-slate-900 pb-2 mb-3 flex justify-between items-end">
+          <div>
+            <div class="text-xs font-bold text-slate-600">중학교 과학 · SW/AI 융합 탐구 활동지</div>
+            <h1 class="text-lg font-extrabold text-slate-900">소리에서 악보까지: 파장으로 이해하는 음계 인식 가상실험</h1>
+          </div>
+          <div class="text-right text-xs font-bold">
+            <div>학번: ${esc(sub.studentId || '__________')}</div>
+            <div>이름: ${esc(sub.studentName || '__________')}</div>
+          </div>
+        </div>
+
+        <div class="print-box">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[1~2단계] 개념 확인 및 실험 설계</div>
+          <div class="text-xs mb-1"><strong>• 개념 퀴즈 점수:</strong> ${sub.quizScore} / 3점 | <strong>선택한 변인:</strong> ${esc(pickedVars.join(', ') || '(미선택)')}</div>
+          <div class="text-xs bg-slate-50 p-2 rounded border border-slate-200 space-y-1">
+            <div><strong>• 가설 1:</strong> 높은 음으로 올라갈수록 진동수는 <u>${esc(c.h1_freq || '____')}</u>, 파장의 길이는 <u>${esc(c.h1_wave || '____')}</u>, 오선지의 음표는 <u>${esc(c.h1_staff || '____')}</u>에 그려질 것이다.</div>
+            <div><strong>• 가설 2:</strong> 진폭이 커지면 파장의 길이는 <u>${esc(c.h2_wave || '____')}</u>, 오선지의 음표 위치는 <u>${esc(c.h2_staff || '____')}</u> 것이다.</div>
+            <div><strong>• 가설 이유:</strong> ${esc(sub.rationale || '(미작성)')}</div>
+          </div>
+        </div>
+
+        <div class="print-box">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[3단계] 가상실험 측정 기록표 및 자동 오선지 악보</div>
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-6">
+              <table class="print-tbl w-full text-[10px] border-collapse">
+                <thead class="bg-slate-100">
+                  <tr><th>계이름</th><th>진동수</th><th>파장(λ)</th><th>오선지 위치</th></tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="col-span-6 flex flex-col justify-between">
+              <div>
+                <div class="text-[11px] font-bold">자동 오선지 출력 결과:</div>
+                ${staffImg}
+              </div>
+              <div class="text-xs mt-1.5 p-1.5 bg-slate-50 rounded border border-slate-200">
+                <strong>세기 비교 실험('라' 약하게 vs 세게):</strong> 음표 위치는 <u>${esc(sub.ampPosAnswer || '미선택')}</u>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="print-box">
+          <div class="text-xs font-extrabold text-indigo-800 mb-1">[4단계] 실험 결과 해석 및 3대 핵심 결론</div>
+          <div class="text-xs space-y-1">
+            <div><strong>1. 진동수와 파장의 관계:</strong> 높은 음일수록 진동수는 <u>${esc(c.c1_freq || '____')}</u>, 파장은 <u>${esc(c.c1_wave || '____')}</u>.</div>
+            <div><strong>2. 한 옥타브 규칙:</strong> 도(C4)와 높은 도(C5) 비교 시 진동수는 <u>${esc(c.c2_freq || '____')}</u>, 파장은 <u>${esc(c.c2_wave || '____')}</u>가 된다.</div>
+            <div><strong>3. 음표 위치 결정 요인:</strong> 세기를 바꾸어도 음표 위치는 <u>${esc(c.c3_pos || '____')}</u>, 위치는 <u>${esc(c.c3_factor || '____')}</u>에 의해 결정된다.</div>
+            ${sub.feedback ? `<div class="pt-1 border-t border-slate-200 text-indigo-900"><strong>교사 피드백:</strong> ${esc(sub.feedback)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function printStudentWorksheet() {
+      const snap = captureStaffSnapshot();
+      const currentSub = {
+        studentId: state.studentId,
+        studentName: state.studentName,
+        quizScore: calcQuizScore(),
+        varsSelected: state.varsSelected,
+        combos: state.combos,
+        rationale: state.rationale,
+        measurements: state.measurements,
+        ampPosAnswer: state.ampPosAnswer,
+        staffSnapshot: snap,
+        feedback: ''
+      };
+      document.getElementById('print-sheet').innerHTML = buildPrintableHtml(currentSub);
+      window.print();
+    }
+
+    /**
+     * =========================================================================
+     * 9. 교사용 제출함 대시보드 기능
+     * =========================================================================
+     */
+    function renderTeacherDashboard() {
+      const countEl = document.getElementById('t-stat-count');
+      const quizEl = document.getElementById('t-stat-quiz');
+      const compEl = document.getElementById('t-stat-comp');
+      const tbody = document.getElementById('teacher-tbody');
+      if (!tbody) return;
+
+      const total = submissions.length;
+      const avgQuiz = total > 0
+        ? (submissions.reduce((acc, s) => acc + (Number(s.quizScore) || 0), 0) / total).toFixed(1)
+        : '0.0';
+      const avgComp = total > 0
+        ? Math.round(submissions.reduce((acc, s) => acc + (Number(s.completionPct) || 0), 0) / total)
+        : 0;
+
+      if (countEl) countEl.textContent = `${total}명`;
+      if (quizEl) quizEl.textContent = `${avgQuiz} / 3점`;
+      if (compEl) compEl.textContent = `${avgComp}%`;
+
+      tbody.innerHTML = '';
+      if (total === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-slate-400">
+              아직 제출된 학생 활동지가 없습니다. 상단의 <strong>[예시 데이터 3명 불러오기]</strong>를 눌러 미리 확인해 보세요.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      submissions.forEach(sub => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-mono-num font-bold text-slate-800">${esc(sub.studentId)}</td>
+          <td class="py-2.5 px-3 font-extrabold text-slate-900">${esc(sub.studentName)}</td>
+          <td class="py-2.5 px-3 font-mono-num text-slate-500">${esc(sub.submittedAt)}</td>
+          <td class="py-2.5 px-3 text-center font-mono-num font-bold text-indigo-700">${sub.quizScore} / 3점</td>
+          <td class="py-2.5 px-3 text-center font-mono-num">${sub.measuredCount || Object.keys(sub.measurements || {}).length} / 8음</td>
+          <td class="py-2.5 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-mono-num font-extrabold ${sub.completionPct >= 80 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+              ${sub.completionPct}%
+            </span>
+          </td>
+          <td class="py-2.5 px-3 text-slate-600 max-w-[180px] truncate">${esc(sub.feedback || '-')}</td>
+          <td class="py-2.5 px-3 text-center">
+            <button type="button" onclick="openTeacherModal('${esc(sub.id)}')"
+              class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold transition cursor-pointer">
+              상세보기
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function loadDemoStudents() {
+      const fullMeasure = {};
+      NATURAL_8.forEach(n => {
+        fullMeasure[n.id] = {
+          freq: Number(n.freq.toFixed(1)),
+          wavelength: Number((SPEED_OF_SOUND / n.freq).toFixed(2))
+        };
+      });
+
+      const demos = [
+        {
+          id: '20105_김민준',
+          studentId: '20105',
+          studentName: '김민준',
+          submittedAt: '11/30 14:12',
+          quizScore: 3,
+          measuredCount: 8,
+          completionPct: 100,
+          varsSelected: [true, true, true, true],
+          combos: {
+            h1_freq: '커지고', h1_wave: '짧아지고', h1_staff: '위쪽',
+            h2_wave: '변하지 않고', h2_staff: '달라지지 않을',
+            c1_freq: '커지고', c1_wave: '짧아진다',
+            c2_freq: '2배', c2_wave: '1/2배',
+            c3_pos: '변하지 않으며', c3_factor: '진동수와 파장'
+          },
+          rationale: '공기 속력이 일정하므로 1초당 진동수가 커질수록 한 파장의 길이는 짧아진다.',
+          measurements: fullMeasure,
+          ampPosAnswer: '같다',
+          staffSnapshot: '',
+          feedback: '진동수와 파장의 반비례 규칙을 정확히 해석했습니다.'
+        },
+        {
+          id: '20112_이서연',
+          studentId: '20112',
+          studentName: '이서연',
+          submittedAt: '11/30 14:15',
+          quizScore: 3,
+          measuredCount: 8,
+          completionPct: 90,
+          varsSelected: [true, true, true, false],
+          combos: {
+            h1_freq: '커지고', h1_wave: '짧아지고', h1_staff: '위쪽',
+            h2_wave: '변하지 않고', h2_staff: '달라지지 않을',
+            c1_freq: '커지고', c1_wave: '짧아진다',
+            c2_freq: '2배', c2_wave: '1/2배',
+            c3_pos: '변하지 않으며', c3_factor: '진동수와 파장'
+          },
+          rationale: '건반 세기는 진폭만 바꾸고 음의 높낮이는 진동수가 결정하기 때문이다.',
+          measurements: fullMeasure,
+          ampPosAnswer: '같다',
+          staffSnapshot: '',
+          feedback: ''
+        },
+        {
+          id: '20119_박지훈',
+          studentId: '20119',
+          studentName: '박지훈',
+          submittedAt: '11/30 14:18',
+          quizScore: 2,
+          measuredCount: 6,
+          completionPct: 80,
+          varsSelected: [true, false, true, true],
+          combos: {
+            h1_freq: '커지고', h1_wave: '짧아지고', h1_staff: '위쪽',
+            h2_wave: '변하지 않고', h2_staff: '달라지지 않을',
+            c1_freq: '커지고', c1_wave: '짧아진다',
+            c2_freq: '2배', c2_wave: '1/2배',
+            c3_pos: '변하지 않으며', c3_factor: '진동수와 파장'
+          },
+          rationale: '높은 도가 낮은 도보다 진동수가 2배 커서 파장은 절반이 된다.',
+          measurements: {
+            C4: { freq: 261.6, wavelength: 1.31 },
+            D4: { freq: 293.7, wavelength: 1.17 },
+            E4: { freq: 329.6, wavelength: 1.04 },
+            G4: { freq: 392.0, wavelength: 0.88 },
+            A4: { freq: 440.0, wavelength: 0.78 },
+            C5: { freq: 523.3, wavelength: 0.66 }
+          },
+          ampPosAnswer: '같다',
+          staffSnapshot: '',
+          feedback: ''
+        }
+      ];
+
+      demos.forEach(d => {
+        if (!submissions.some(s => s.id === d.id)) {
+          submissions.push(d);
+        }
+      });
+      saveSubmissions();
+      renderTeacherDashboard();
+      toast('예시 학생 데이터 3명을 불러왔습니다.', 'ok');
+    }
+
+    function batchUploadStudentJson(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      let loaded = 0;
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const d = parsed.data || parsed;
+            const sid = d.studentId || file.name.split('_')[0] || '미입력';
+            const sname = d.studentName || file.name.split('_')[1] || '학생';
+            const id = `${sid}_${sname}`;
+
+            let qScore = 0;
+            if (d.quiz) {
+              ['q1', 'q2', 'q3'].forEach(k => {
+                if (d.quiz[k] === QUIZ_ANSWERS[k].ans) qScore++;
+              });
+            }
+
+            const rec = {
+              id,
+              studentId: sid,
+              studentName: sname,
+              submittedAt: 'JSON 업로드',
+              quizScore: qScore,
+              measuredCount: Object.keys(d.measurements || {}).length,
+              completionPct: 100,
+              varsSelected: d.varsSelected || [false, false, false, false],
+              combos: d.combos || {},
+              rationale: d.rationale || '',
+              measurements: d.measurements || {},
+              ampPosAnswer: d.ampPosAnswer || '',
+              staffSnapshot: d.staffSnapshot || '',
+              feedback: ''
+            };
+
+            const idx = submissions.findIndex(s => s.id === id);
+            if (idx >= 0) submissions[idx] = rec;
+            else submissions.unshift(rec);
+
+            loaded++;
+            if (loaded === files.length) {
+              saveSubmissions();
+              renderTeacherDashboard();
+              toast(`${loaded}명의 학생 JSON 파일을 불러왔습니다.`, 'ok');
+            }
+          } catch (err) {}
+        };
+        reader.readAsText(file);
+      });
+      event.target.value = '';
+    }
+
+    function openTeacherModal(subId) {
+      const sub = submissions.find(s => s.id === subId);
+      if (!sub) return;
+      selectedSubmissionId = subId;
+
+      document.getElementById('modal-stu-title').textContent = `${sub.studentId} ${sub.studentName} — 탐구 활동지`;
+      document.getElementById('modal-stu-sub').textContent = `제출 시각: ${sub.submittedAt} | 개념점수: ${sub.quizScore}/3점 | 완료율: ${sub.completionPct}%`;
+      document.getElementById('modal-feedback-input').value = sub.feedback || '';
+
+      const c = sub.combos || {};
+      const mList = NATURAL_8.map(n => {
+        const m = sub.measurements && sub.measurements[n.id];
+        return `${n.kor}: ${m ? m.freq + 'Hz / ' + m.wavelength + 'm' : '미측정'}`;
+      }).join(' · ');
+
+      document.getElementById('modal-stu-body').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="font-extrabold text-indigo-700">2단계 가설 세우기</div>
+          <div>• 가설 1: 높은 음일수록 진동수는 <strong>${esc(c.h1_freq || '-')}</strong>, 파장은 <strong>${esc(c.h1_wave || '-')}</strong>, 음표는 <strong>${esc(c.h1_staff || '-')}</strong></div>
+          <div>• 가설 2: 진폭이 커지면 파장은 <strong>${esc(c.h2_wave || '-')}</strong>, 음표 위치는 <strong>${esc(c.h2_staff || '-')}</strong></div>
+          <div>• 가설 이유: ${esc(sub.rationale || '(미작성)')}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="font-extrabold text-emerald-700">3단계 측정 결과</div>
+          <div class="font-mono-num text-[11px]">${mList}</div>
+          <div>• 세기 비교('라' 약하게 vs 세게) 음표 위치: <strong>${esc(sub.ampPosAnswer || '미선택')}</strong></div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="font-extrabold text-indigo-700">4단계 핵심 결론</div>
+          <div>• 결론 1: 높은 음일수록 진동수 <strong>${esc(c.c1_freq || '-')}</strong>, 파장 <strong>${esc(c.c1_wave || '-')}</strong></div>
+          <div>• 결론 2: 한 옥타브 위 높은 도(C5)는 진동수 <strong>${esc(c.c2_freq || '-')}</strong>, 파장 <strong>${esc(c.c2_wave || '-')}</strong></div>
+          <div>• 결론 3: 세기를 바꾸어도 위치는 <strong>${esc(c.c3_pos || '-')}</strong>, 위치 결정 요인은 <strong>${esc(c.c3_factor || '-')}</strong></div>
+        </div>
+      `;
+
+      document.getElementById('teacher-modal').classList.remove('hidden');
+    }
+
+    function closeTeacherModal() {
+      document.getElementById('teacher-modal').classList.add('hidden');
+      selectedSubmissionId = null;
+    }
+
+    function saveModalFeedback() {
+      if (!selectedSubmissionId) return;
+      const sub = submissions.find(s => s.id === selectedSubmissionId);
+      if (!sub) return;
+      sub.feedback = document.getElementById('modal-feedback-input').value.trim();
+      saveSubmissions();
+      renderTeacherDashboard();
+      toast('교사 피드백이 저장되었습니다.', 'ok');
+    }
+
+    function deleteSelectedSubmission() {
+      if (!selectedSubmissionId) return;
+      submissions = submissions.filter(s => s.id !== selectedSubmissionId);
+      saveSubmissions();
+      closeTeacherModal();
+      renderTeacherDashboard();
+      toast('제출 내역을 삭제했습니다.', 'info');
+    }
+
+    function printModalStudent() {
+      if (!selectedSubmissionId) return;
+      const sub = submissions.find(s => s.id === selectedSubmissionId);
+      if (!sub) return;
+      document.getElementById('print-sheet').innerHTML = buildPrintableHtml(sub);
+      window.print();
+    }
+
+    function exportTeacherCsv() {
+      if (submissions.length === 0) {
+        toast('내보낼 학생 제출 데이터가 없습니다.', 'warn');
+        return;
+      }
+
+      const headers = [
+        '학번', '이름', '제출시각', '개념점수(3점)', '측정음계수', '완료율(%)',
+        '가설1_진동수', '가설1_파장', '가설1_음표위치', '가설2_파장', '가설2_음표위치', '가설이유',
+        '결론1_진동수', '결론1_파장', '결론2_진동수배수', '결론2_파장배수', '결론3_위치변화', '결론3_결정요인',
+        '교사피드백'
+      ];
+
+      const rows = submissions.map(s => {
+        const c = s.combos || {};
+        return [
+          s.studentId, s.studentName, s.submittedAt, s.quizScore,
+          s.measuredCount || Object.keys(s.measurements || {}).length, s.completionPct,
+          c.h1_freq || '', c.h1_wave || '', c.h1_staff || '', c.h2_wave || '', c.h2_staff || '', s.rationale || '',
+          c.c1_freq || '', c.c1_wave || '', c.c2_freq || '', c.c2_wave || '', c.c3_pos || '', c.c3_factor || '',
+          s.feedback || ''
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `학급_파장가상실험_제출결과_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('엑셀(CSV) 파일을 다운로드했습니다.', 'ok');
+    }
+
+    /**
+     * =========================================================================
+     * 10. 초기화 및 애니메이션 루프
+     * =========================================================================
+     */
+    function syncAllInputsFromState() {
+      document.getElementById('stu-id').value = state.studentId || '';
+      document.getElementById('stu-name').value = state.studentName || '';
+      document.getElementById('s2-rationale').value = state.rationale || '';
+      renderQuizUI();
+      renderVarPills();
+      initComboFields();
+      renderStep3Table();
+
+      document.querySelectorAll('input[name="amp-pos-check"]').forEach(r => {
+        r.checked = (r.value === state.ampPosAnswer);
+      });
+    }
+
+    function animate() {
+      if (!state.teacherMode) {
+        if (state.step === 1) {
+          if (s1Playing) s1Phase += 0.14;
+          drawStep1Wave();
+        } else if (state.step === 3 && s3VisualNote) {
+          s3VisualPhase += 0.16;
+          drawStep3Wave();
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      loadSubmissions();
+      initCanvasObservers();
+
+      // 상단 학번 / 이름 바인딩
+      const stuIdInp = document.getElementById('stu-id');
+      const stuNameInp = document.getElementById('stu-name');
+      stuIdInp.addEventListener('input', e => { state.studentId = e.target.value; saveState(); });
+      stuNameInp.addEventListener('input', e => { state.studentName = e.target.value; saveState(); });
+
+      // Step 1 슬라이더 및 파형 버튼 초기화
+      setWaveType('sine');
+      const fSlider = document.getElementById('s1-freq-slider');
+      const aSlider = document.getElementById('s1-amp-slider');
+
+      const updateS1Labels = () => {
+        document.getElementById('s1-freq-val').textContent = `${s1Freq.toFixed(1)} Hz (${getNearestKoreanNote(s1Freq)})`;
+        document.getElementById('s1-amp-val').textContent = `${s1Amp}%`;
+      };
+      updateS1Labels();
+
+      fSlider.addEventListener('input', e => {
+        s1Freq = Number(e.target.value);
+        updateS1Labels();
+        if (s1Playing) startStep1Sound();
+        drawStep1Wave();
+      });
+
+      aSlider.addEventListener('input', e => {
+        s1Amp = Number(e.target.value);
+        updateS1Labels();
+        if (s1Playing) startStep1Sound();
+        drawStep1Wave();
+      });
+
+      // Step 2 이유 텍스트 바인딩
+      document.getElementById('s2-rationale').addEventListener('input', e => {
+        state.rationale = e.target.value;
+        saveState();
+      });
+
+      // Step 3 세기 버튼, 건반 이벤트 & 라디오 버튼 바인딩
+      setStrength(0.65);
+
+      document.querySelectorAll('[data-note]').forEach(btn => {
+        const nid = btn.getAttribute('data-note');
+        btn.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          if (schoolBellRunning) stopSchoolBell();
+          playPianoKey(nid);
+        });
+        btn.addEventListener('pointerup', () => {
+          if (!schoolBellRunning) releasePianoKey(nid);
+        });
+        btn.addEventListener('pointerleave', () => {
+          if (!schoolBellRunning && s3Voice && s3Voice.noteId === nid) {
+            releasePianoKey(nid);
+          }
+        });
+      });
+
+      window.addEventListener('keydown', e => {
+        if (e.repeat || state.teacherMode || state.step !== 3) return;
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+        const nObj = NOTE_BY_KEY[e.key.toLowerCase()];
+        if (nObj) {
+          e.preventDefault();
+          if (schoolBellRunning) stopSchoolBell();
+          playPianoKey(nObj.id);
+        }
+      });
+
+      window.addEventListener('keyup', e => {
+        if (state.teacherMode || state.step !== 3) return;
+        const nObj = NOTE_BY_KEY[e.key.toLowerCase()];
+        if (nObj && !schoolBellRunning) {
+          releasePianoKey(nObj.id);
+        }
+      });
+
+      document.querySelectorAll('input[name="amp-pos-check"]').forEach(r => {
+        r.addEventListener('change', e => {
+          state.ampPosAnswer = e.target.value;
+          saveState();
+        });
+      });
+
+      syncAllInputsFromState();
+      renderViewVisibility();
+      window.addEventListener('resize', resizeAndDrawAll);
+    });
+
+    window.onload = function () {
+      resizeAndDrawAll();
+      animate();
+    };
+  </script>
+</body>
+</html>
