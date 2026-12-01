@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소리에서 악보까지: 오프라인 실험 탐구 활동지 & 루브릭 채점</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       실제 A4 용지 규격 (210mm × 297mm) 시트 스타일
+       ===================================================================== */
+    .a4-workspace {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 18px 12px 48px 12px;
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      border-radius: 4px;
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform-origin: top center;
+    }
+
+    /* [모드 A] A4 1장 압축 보기 (210mm × 297mm 단일 페이지) */
+    .a4-workspace.mode-1page .a4-sheet-1 {
+      height: 297mm;
+      max-height: 297mm;
+      padding: 10mm 12mm;
+      overflow: hidden;
+    }
+    .a4-workspace.mode-1page .a4-sheet-2 {
+      display: contents;
+    }
+    .a4-workspace.mode-1page .sheet2-only-header {
+      display: none !important;
+    }
+
+    /* 1장 압축 모드 내부 간격/폰트 미세 압축 */
+    .a4-workspace.mode-1page .ws-header {
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+    }
+    .a4-workspace.mode-1page .ws-section {
+      padding: 7px 10px;
+      margin-bottom: 6px;
+    }
+    .a4-workspace.mode-1page .ws-section-title {
+      font-size: 12.5px;
+      margin-bottom: 4px;
+      padding-bottom: 3px;
+    }
+    .a4-workspace.mode-1page .ws-text {
+      font-size: 11px;
+      line-height: 1.38;
+    }
+    .a4-workspace.mode-1page .ws-quiz-card {
+      padding: 6px 8px;
+    }
+    .a4-workspace.mode-1page .ws-quiz-btn {
+      padding: 3px 6px;
+      font-size: 10.5px;
+    }
+    .a4-workspace.mode-1page .ws-table th,
+    .a4-workspace.mode-1page .ws-table td {
+      padding: 2.5px 6px;
+      font-size: 11px;
+    }
+    .a4-workspace.mode-1page .ws-table input {
+      padding: 1px 4px;
+      font-size: 11px;
+      height: 20px;
+    }
+    .a4-workspace.mode-1page .ws-box {
+      padding: 5px 8px;
+    }
+    .a4-workspace.mode-1page .ws-reason {
+      height: 36px;
+      min-height: 36px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    /* [모드 B] A4 2쪽 표준 보기 (1쪽: 1~2단계 / 2쪽: 3~4단계) */
+    .a4-workspace.mode-2page .a4-sheet-1,
+    .a4-workspace.mode-2page .a4-sheet-2 {
+      height: 297mm;
+      max-height: 297mm;
+      padding: 13mm 14mm;
+    }
+    .a4-workspace.mode-2page .ws-header {
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .a4-workspace.mode-2page .ws-section {
+      padding: 13px 15px;
+      margin-bottom: 12px;
+    }
+    .a4-workspace.mode-2page .ws-section-title {
+      font-size: 14.5px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+    }
+    .a4-workspace.mode-2page .ws-text {
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .a4-workspace.mode-2page .ws-quiz-card {
+      padding: 12px;
+    }
+    .a4-workspace.mode-2page .ws-quiz-btn {
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .a4-workspace.mode-2page .ws-table th,
+    .a4-workspace.mode-2page .ws-table td {
+      padding: 7px 8px;
+      font-size: 12.5px;
+    }
+    .a4-workspace.mode-2page .ws-table input {
+      padding: 4px 6px;
+      font-size: 12.5px;
+    }
+    .a4-workspace.mode-2page .ws-box {
+      padding: 10px 12px;
+    }
+    .a4-workspace.mode-2page .ws-reason {
+      height: 68px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    /* 좁은 화면(태블릿/모바일)에서도 A4 비율을 유지하며 화면 폭에 맞춰 축소 */
+    @media screen and (max-width: 830px) {
+      .a4-sheet {
+        transform: scale(calc((100vw - 24px) / 794));
+        margin-bottom: calc((297mm * ((100vw - 24px) / 794)) - 297mm);
+      }
+    }
+
+    /* =====================================================================
+       A4 실제 인쇄 / PDF 저장 전용 스타일 (@media print)
+       ===================================================================== */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      html, body {
+        width: 210mm !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #student-view {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .a4-workspace {
+        padding: 0 !important;
+        gap: 0 !important;
+        display: block !important;
+      }
+      .a4-sheet {
+        width: 210mm !important;
+        height: 297mm !important;
+        max-height: 297mm !important;
+        min-height: 297mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        transform: none !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .a4-workspace.mode-1page .a4-sheet-1 {
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      .a4-workspace.mode-2page .a4-sheet-2 {
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+
+      /* 인쇄 시 드롭다운 화살표 숨김 및 입력 필드 종이 서식화 */
+      select {
+        -webkit-appearance: none !important;
+        -moz-appearance: none !important;
+        appearance: none !important;
+        background-image: none !important;
+        border: none !important;
+        border-bottom: 1.5px solid #334155 !important;
+        border-radius: 0 !important;
+        padding: 0 4px !important;
+        background-color: transparent !important;
+      }
+      input[type="text"],
+      input[type="number"],
+      textarea {
+        border-color: #64748b !important;
+        background-color: #ffffff !important;
+        box-shadow: none !important;
+      }
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none !important;
+        margin: 0 !important;
+      }
+      .print-only-standalone {
+        display: block !important;
+      }
+      body.printing-standalone #student-view {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 비차단 토스트 알림 -->
+  <div id="toast-box" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =====================================================================
+       상단 고정 네비게이션 및 A4 레이아웃 제어 툴바
+       ===================================================================== -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- 좌측 타이틀 & 모드 전환 탭 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="inline-flex rounded-xl bg-slate-100 p-1">
+          <button type="button" id="tab-student-mode" onclick="setTeacherMode(false)"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer">
+            학생용 · 활동지 (A4)
+          </button>
+          <button type="button" id="tab-teacher-mode" onclick="setTeacherMode(true)"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition cursor-pointer">
+            <span>교사용 · 루브릭 채점</span>
+            <span id="badge-submission-count" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono-num bg-indigo-100 text-indigo-700 font-bold">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 우측 A4 페이지 모드 토글 & 인쇄 버튼 (학생용 모드일 때 표시) -->
+      <div id="student-toolbar-actions" class="flex flex-wrap items-center gap-2">
+        <!-- A4 1장 압축 / 2쪽 표준 토글 -->
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <button type="button" id="btn-a4-1page" onclick="setA4LayoutMode('1page')"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer">
+            A4 1장 압축 보기
+          </button>
+          <button type="button" id="btn-a4-2page" onclick="setA4LayoutMode('2page')"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            A4 2쪽 표준 보기
+          </button>
+        </div>
+
+        <button type="button" onclick="printA4Worksheet()"
+          class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>A4 인쇄 / PDF 저장</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       [학생용 화면] 실제 A4 용지 규격 (210mm × 297mm) 탐구 활동지
+       ===================================================================== -->
+  <main id="student-view" class="flex-1 w-full">
+    <div id="a4-workspace" class="a4-workspace mode-1page">
+
+      <!-- ===================================================================
+           [A4 1쪽 시트] 헤더 + 1단계(개념 알기) + 2단계(실험 설계)
+           (1장 압축 보기 모드에서는 3~4단계까지 한 페이지 안에 통합 렌더링됨)
+           =================================================================== -->
+      <article class="a4-sheet a4-sheet-1 border border-slate-300">
+        <div>
+          <!-- 활동지 공식 헤더 (학년/반/번호/이름 입력란 & 탐구 목표) -->
+          <header class="ws-header border-b-2 border-slate-900">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-indigo-700 tracking-tight">
+                  <span>중학교 과학 · 정보 융합 탐구 활동지</span>
+                  <span class="text-slate-300">|</span>
+                  <span>총 20점 만점</span>
+                </div>
+                <h1 class="text-[17px] sm:text-[18px] font-extrabold text-slate-900 tracking-tight leading-snug">
+                  소리에서 악보까지: 파장으로 이해하는 아두이노 음계 인식
+                </h1>
+              </div>
+
+              <!-- 학년 / 반 / 번호 / 이름 기입란 -->
+              <div class="flex items-center gap-1 text-[11px] font-bold text-slate-800 shrink-0 bg-slate-50 border border-slate-300 rounded-md px-2 py-1">
+                <input id="inp-grade" type="text" maxlength="2"
+                  class="w-6 text-center font-mono-num font-bold text-indigo-700 bg-white border-b border-slate-400 focus:outline-none focus:border-indigo-600" />
+                <span>학년</span>
+                <input id="inp-class" type="text" maxlength="2"
+                  class="w-6 text-center font-mono-num font-bold text-indigo-700 bg-white border-b border-slate-400 focus:outline-none focus:border-indigo-600" />
+                <span>반</span>
+                <input id="inp-number" type="text" maxlength="2"
+                  class="w-7 text-center font-mono-num font-bold text-indigo-700 bg-white border-b border-slate-400 focus:outline-none focus:border-indigo-600" />
+                <span>번호</span>
+                <span class="ml-1">이름:</span>
+                <input id="inp-student-name" type="text" maxlength="10"
+                  class="w-16 text-center font-bold text-indigo-700 bg-white border-b border-slate-400 focus:outline-none focus:border-indigo-600" />
+              </div>
+            </div>
+
+            <!-- 탐구 목표 및 측정 도구 안내 바 -->
+            <div class="mt-1.5 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1 text-[10.5px] text-slate-700">
+              <div>
+                <strong class="text-slate-900">탐구 목표:</strong>
+                음 높낮이와 세기에 따른 진동수·파장(<span class="font-mono-num">λ = 343/f</span>) 변화를 측정하고, 오선지 음표 위치를 결정하는 물리적 원리를 설명할 수 있다.
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="font-bold text-slate-700">실험 도구:</span>
+                <select id="inp-tool-used"
+                  class="text-[10.5px] font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800 focus:outline-none">
+                  <option value="아두이노 소리 센서 + 건반/악기">아두이노 소리 센서 + 건반/악기</option>
+                  <option value="스마트폰 주파수 측정 앱 + 악기">스마트폰 주파수 측정 앱 + 악기</option>
+                  <option value="가상실험실 + 오프라인 실측 병행">가상실험실 + 오프라인 실측 병행</option>
+                </select>
+              </div>
+            </div>
+          </header>
+
+          <!-- =================================================================
+               1단계. 개념 알기 (5점)
+               ================================================================= -->
+          <section class="ws-section rounded-lg border border-slate-300 bg-white">
+            <div class="ws-section-title flex items-center justify-between border-b border-slate-200 font-bold text-slate-900">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-bold">1단계</span>
+                <span>개념 알기: 소리의 3요소와 파장 공식</span>
+              </div>
+              <span class="text-[10.5px] font-semibold text-slate-500">배점 5점 · [9과06-04][9과06-05]</span>
+            </div>
+
+            <div class="ws-box rounded bg-slate-50 border border-slate-200 ws-text text-slate-700 mb-1.5">
+              • <strong>진폭</strong>은 소리의 크기(세기), <strong>진동수(<span class="font-mono-num">f</span>)</strong>는 소리의 높낮이를 결정합니다. 상온(<span class="font-mono-num">20°C</span>) 공기 중 음속(<span class="font-mono-num">v</span>)은 약 <strong class="font-mono-num text-slate-900">343 m/s</strong>로 일정하며, <strong class="font-mono-num text-indigo-700">음속(v) = 진동수(f) × 파장(λ)</strong>이므로 <strong class="font-mono-num text-indigo-700">파장(λ) = 343 ÷ 진동수(f)</strong>가 성립합니다.
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <!-- 1-1 -->
+              <div class="ws-quiz-card rounded border border-slate-200 bg-white flex flex-col justify-between gap-1.5">
+                <div class="ws-text font-bold text-slate-800">
+                  1-1. 소리가 커질 때 함께 커지는 물리량은?
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" id="q1-opt-amp" onclick="selectQuiz(1, '진폭')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">진폭</button>
+                  <button type="button" id="q1-opt-freq" onclick="selectQuiz(1, '진동수')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">진동수</button>
+                </div>
+              </div>
+
+              <!-- 1-2 -->
+              <div class="ws-quiz-card rounded border border-slate-200 bg-white flex flex-col justify-between gap-1.5">
+                <div class="ws-text font-bold text-slate-800">
+                  1-2. 소리의 높낮이를 결정하는 물리량은?
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" id="q2-opt-freq" onclick="selectQuiz(2, '진동수')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">진동수</button>
+                  <button type="button" id="q2-opt-amp" onclick="selectQuiz(2, '진폭')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">진폭</button>
+                </div>
+              </div>
+
+              <!-- 1-3 -->
+              <div class="ws-quiz-card rounded border border-slate-200 bg-white flex flex-col justify-between gap-1.5">
+                <div class="ws-text font-bold text-slate-800">
+                  1-3. 진동수가 커질수록 파장(<span class="font-mono-num">λ</span>)의 길이는?
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" id="q3-opt-short" onclick="selectQuiz(3, '짧아진다')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">짧아진다</button>
+                  <button type="button" id="q3-opt-long" onclick="selectQuiz(3, '길어진다')"
+                    class="ws-quiz-btn rounded border font-semibold transition cursor-pointer">길어진다</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- =================================================================
+               2단계. 실험 설계 (4점)
+               ================================================================= -->
+          <section class="ws-section rounded-lg border border-slate-300 bg-white">
+            <div class="ws-section-title flex items-center justify-between border-b border-slate-200 font-bold text-slate-900">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-bold">2단계</span>
+                <span>실험 설계: 변인 통제 및 탐구 가설 설정</span>
+              </div>
+              <span class="text-[10.5px] font-semibold text-slate-500">배점 4점 · [9과06-05]</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-1.5">
+              <div class="ws-box rounded bg-slate-50 border border-slate-200">
+                <div class="text-[10.5px] font-bold text-slate-700 mb-1">2-1. 조작변인 (다르게 할 조건 모두 선택)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" id="var-manip-pitch" onclick="toggleVarPill('manipPitch')"
+                    class="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold transition cursor-pointer">
+                    ✓ 음계 높이 (도~높은 도)
+                  </button>
+                  <button type="button" id="var-manip-amp" onclick="toggleVarPill('manipAmp')"
+                    class="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold transition cursor-pointer">
+                    ✓ 건반 세기 (진폭)
+                  </button>
+                </div>
+              </div>
+
+              <div class="ws-box rounded bg-slate-50 border border-slate-200">
+                <div class="text-[10.5px] font-bold text-slate-700 mb-1">2-2. 통제변인 (같게 할 조건 모두 선택)</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" id="var-ctrl-speed" onclick="toggleVarPill('ctrlSpeed')"
+                    class="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold transition cursor-pointer">
+                    ✓ 음속 343 m/s 고정
+                  </button>
+                  <button type="button" id="var-ctrl-wave" onclick="toggleVarPill('ctrlWave')"
+                    class="px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold transition cursor-pointer">
+                    ✓ 파형(악기) 동일 유지
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ws-box rounded bg-slate-50 border border-slate-200 ws-text text-slate-800 space-y-1">
+              <div class="text-[10.5px] font-bold text-slate-700">2-3. 가설 설정 (알맞은 말을 선택하세요)</div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span>• 높은 음일수록 진동수는</span>
+                <select id="sel-hypo-freq" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                  <option value="">(선택)</option>
+                  <option value="커지고">커지고</option>
+                  <option value="작아지고">작아지고</option>
+                </select>
+                <span>, 파장은</span>
+                <select id="sel-hypo-wave" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                  <option value="">(선택)</option>
+                  <option value="작아질">작아질</option>
+                  <option value="길어질">길어질</option>
+                </select>
+                <span>것이다.</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span>• 같은 음을 세게 쳐도 진동수가 변하지 않으므로 오선지 음표 위치는</span>
+                <select id="sel-hypo-pos" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                  <option value="">(선택)</option>
+                  <option value="같을">같을</option>
+                  <option value="달라질">달라질</option>
+                </select>
+                <span>것이다.</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ===================================================================
+             [A4 2쪽 시트] 2쪽 모드일 때 3~4단계가 별도 A4 페이지로 분리됨
+             =================================================================== -->
+        <div class="a4-sheet-2 border border-slate-300">
+          <div>
+            <!-- 2쪽 전용 상단 미니 헤더 (2쪽 표준 보기 모드에서만 표시) -->
+            <div class="sheet2-only-header border-b border-slate-300 pb-2 mb-3 flex items-center justify-between text-xs text-slate-500">
+              <span class="font-bold text-slate-800">소리에서 악보까지: 오프라인 실험 탐구 활동지 (2쪽 / 2쪽)</span>
+              <span id="sheet2-student-badge" class="font-mono-num font-semibold text-slate-700"></span>
+            </div>
+
+            <!-- ===============================================================
+                 3단계. 실험 측정 (5점)
+                 =============================================================== -->
+            <section class="ws-section rounded-lg border border-slate-300 bg-white">
+              <div class="ws-section-title flex items-center justify-between border-b border-slate-200 font-bold text-slate-900">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-bold">3단계</span>
+                  <span>실험 측정: 8음계(C4~C5) 진동수·파장 기록 및 세기 실험</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="autoCalcWavelengths()"
+                    class="no-print px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold border border-indigo-200 transition cursor-pointer">
+                    파장(343÷f) 자동 계산
+                  </button>
+                  <span class="text-[10.5px] font-semibold text-slate-500">배점 5점 · [9과06-04][9정02-01]</span>
+                </div>
+              </div>
+
+              <div class="overflow-hidden rounded border border-slate-300 mb-1.5">
+                <table class="ws-table w-full text-center border-collapse">
+                  <thead class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
+                    <tr>
+                      <th class="w-1/4">계이름 (음명)</th>
+                      <th class="w-1/4">측정 진동수 f (Hz)</th>
+                      <th class="w-1/4">파장 λ = 343/f (m)</th>
+                      <th class="w-1/4">오선지 음표 위치</th>
+                    </tr>
+                  </thead>
+                  <tbody id="offline-measure-tbody" class="divide-y divide-slate-200"></tbody>
+                </table>
+              </div>
+
+              <!-- 3-2. 소리 세기 변화 실험 -->
+              <div class="ws-box rounded bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 ws-text">
+                <span class="font-bold text-slate-800">3-2. 세기 변화 실험 (‘라 A4’ 음을 약하게 vs 세게 낼 때):</span>
+                <div class="flex flex-wrap items-center gap-2.5 text-[11px]">
+                  <label class="inline-flex items-center gap-1">
+                    <span>약할 때:</span>
+                    <input id="inp-amp-soft-hz" type="number" step="0.1"
+                      class="w-14 px-1 py-0.2 text-right font-mono-num font-bold text-indigo-700 bg-white border border-slate-300 rounded" />
+                    <span>Hz</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1">
+                    <span>셀 때:</span>
+                    <input id="inp-amp-loud-hz" type="number" step="0.1"
+                      class="w-14 px-1 py-0.2 text-right font-mono-num font-bold text-indigo-700 bg-white border border-slate-300 rounded" />
+                    <span>Hz</span>
+                  </label>
+                  <div class="inline-flex items-center gap-2 font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-300">
+                    <span>음표 위치:</span>
+                    <label class="inline-flex items-center gap-1 cursor-pointer">
+                      <input type="radio" name="amp-pos-radio" value="같다" />
+                      <span>같다</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer">
+                      <input type="radio" name="amp-pos-radio" value="달라진다" />
+                      <span>달라진다</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ===============================================================
+                 4단계. 결론 도출 및 제출 (6점)
+                 =============================================================== -->
+            <section class="ws-section rounded-lg border border-slate-300 bg-white mb-0">
+              <div class="ws-section-title flex items-center justify-between border-b border-slate-200 font-bold text-slate-900">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-bold">4단계</span>
+                  <span>결론 도출: 데이터 규칙 해석 및 과학적 이유 서술</span>
+                </div>
+                <span class="text-[10.5px] font-semibold text-slate-500">배점 6점 · [9과06-05][9정03-02]</span>
+              </div>
+
+              <div class="ws-text text-slate-800 space-y-1.5">
+                <!-- 4-1 -->
+                <div class="ws-box rounded bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5">
+                  <strong class="text-slate-900">4-1.</strong>
+                  <span>진동수가 커질수록 파장은</span>
+                  <select id="sel-c1-wave" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                    <option value="">(선택)</option>
+                    <option value="짧아지며">짧아지며</option>
+                    <option value="길어지며">길어지며</option>
+                  </select>
+                  <span>, 두 물리량은 서로</span>
+                  <select id="sel-c1-rel" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                    <option value="">(선택)</option>
+                    <option value="반비례">반비례</option>
+                    <option value="비례">비례</option>
+                  </select>
+                  <span>관계이다.</span>
+                </div>
+
+                <!-- 4-2 -->
+                <div class="ws-box rounded bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5">
+                  <strong class="text-slate-900">4-2.</strong>
+                  <span>한 옥타브 위(높은 도 <span class="font-mono-num">C5</span>)의 진동수는 낮은 도(<span class="font-mono-num">C4</span>)의</span>
+                  <select id="sel-c2-fmult" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-mono-num font-bold text-indigo-700">
+                    <option value="">(선택)</option>
+                    <option value="2">2</option>
+                    <option value="1/2">1/2</option>
+                    <option value="4">4</option>
+                  </select>
+                  <span>배, 파장은</span>
+                  <select id="sel-c2-wmult" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-mono-num font-bold text-indigo-700">
+                    <option value="">(선택)</option>
+                    <option value="1/2">1/2</option>
+                    <option value="2">2</option>
+                    <option value="1/4">1/4</option>
+                  </select>
+                  <span>배이다.</span>
+                </div>
+
+                <!-- 4-3 -->
+                <div class="ws-box rounded bg-slate-50 border border-slate-200 space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <strong class="text-slate-900">4-3.</strong>
+                    <span>악보 음표 위치를 결정하는 요인은 소리의 세기(진폭)가 아니라</span>
+                    <select id="sel-c3-factor" class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-indigo-700">
+                      <option value="">(선택)</option>
+                      <option value="진동수와 파장">진동수와 파장</option>
+                      <option value="소리의 크기">소리의 크기</option>
+                    </select>
+                    <span>이며, 그 과학적 이유는 다음과 같다.</span>
+                  </div>
+                  <textarea id="inp-c3-reason" class="ws-reason w-full rounded bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500"></textarea>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- A4 시트 최하단 푸터 & 제출 버튼 -->
+          <footer class="pt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+            <span>2022 개정 교육과정 중학교 과학 · 정보 융합 탐구 활동지 (A4 규격 210mm × 297mm)</span>
+            <div class="no-print flex items-center gap-2">
+              <button type="button" onclick="exportStudentJson()"
+                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition cursor-pointer">
+                답안 파일 저장
+              </button>
+              <button type="button" onclick="submitWorksheet()"
+                class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                활동지 제출하기
+              </button>
+            </div>
+          </footer>
+        </div>
+
+      </article>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       [교사용 화면] 루브릭 기준표 & 제출함 채점 대시보드
+       ===================================================================== -->
+  <section id="teacher-view" class="no-print hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+    <!-- 상단 바 & 서브 탭 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1">
+        <button type="button" id="ttab-submissions" onclick="setTeacherTab('submissions')"
+          class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition cursor-pointer">
+          학생 제출함 및 채점
+        </button>
+        <button type="button" id="ttab-rubric" onclick="setTeacherTab('rubric')"
+          class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+          평가 루브릭 기준표 (20점)
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="loadDemoSubmissions()"
+          class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+          예시 답안 3명(상·중·하) 불러오기
+        </button>
+        <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">
+          <span>학생 파일(.json) 추가</span>
+          <input id="inp-teacher-json" type="file" accept=".json" multiple class="hidden" />
+        </label>
+        <button type="button" onclick="exportGradesCsv()"
+          class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+          성적표 엑셀(CSV) 저장
+        </button>
+      </div>
+    </div>
+
+    <!-- [서브탭 1] 학생 제출함 및 채점 현황 -->
+    <div id="tpanel-submissions" class="space-y-4">
+      <div class="grid grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs text-slate-500">제출 인원</div>
+          <div id="tstat-total" class="text-xl sm:text-2xl font-bold font-mono-num text-slate-900 mt-0.5">0명</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs text-slate-500">채점 완료</div>
+          <div id="tstat-graded" class="text-xl sm:text-2xl font-bold font-mono-num text-indigo-600 mt-0.5">0 / 0명</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <div class="text-xs text-slate-500">학급 평균 점수</div>
+          <div id="tstat-avg" class="text-xl sm:text-2xl font-bold font-mono-num text-emerald-600 mt-0.5">0.0 / 20점</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-4">학번</th>
+                <th class="py-3 px-4">이름</th>
+                <th class="py-3 px-4">실험 도구</th>
+                <th class="py-3 px-3 text-center">①개념(5)</th>
+                <th class="py-3 px-3 text-center">②설계(4)</th>
+                <th class="py-3 px-3 text-center">③측정(5)</th>
+                <th class="py-3 px-3 text-center">④결론(6)</th>
+                <th class="py-3 px-3 text-center">총점(20)</th>
+                <th class="py-3 px-4 text-center">상태 / 채점</th>
+              </tr>
+            </thead>
+            <tbody id="teacher-submissions-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- [서브탭 2] 평가 루브릭 기준표 (20점 만점) -->
+    <div id="tpanel-rubric" class="hidden bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">오프라인 실험 탐구 활동지 채점 루브릭 (총 20점)</h3>
+          <p class="text-xs text-slate-500">2022 개정 교육과정 중학교 과학 [9과06-04][9과06-05] · 정보 [9정02-01][9정03-02] 연계</p>
+        </div>
+        <button type="button" onclick="printRubricOnly()"
+          class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+          루브릭 기준표 A4 인쇄
+        </button>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-900 text-white font-bold">
+            <tr>
+              <th class="py-2.5 px-3 w-36 text-center">평가 영역 (배점)</th>
+              <th class="py-2.5 px-3">상 (만점)</th>
+              <th class="py-2.5 px-3">중 (부분 점수)</th>
+              <th class="py-2.5 px-3">하 (기본 점수)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr>
+              <td class="py-3 px-3 font-bold text-center bg-slate-50">① 개념 이해<br><span class="text-indigo-600">(5점)</span></td>
+              <td class="py-3 px-3"><strong>[5점]</strong> 개념 확인 퀴즈 3문항을 모두 정답(① 진폭, ② 진동수, ③ 짧아진다)으로 해결하고 파동 개념을 정확히 이해함.</td>
+              <td class="py-3 px-3"><strong>[3점]</strong> 개념 확인 퀴즈 2문항을 정답으로 해결했으나 진동수와 파장의 반비례 또는 진폭 개념 중 1가지를 혼동함.</td>
+              <td class="py-3 px-3"><strong>[1점]</strong> 개념 확인 퀴즈 정답이 1문항 이하이거나 미응답함.</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-3 font-bold text-center bg-slate-50">② 탐구 설계<br><span class="text-indigo-600">(4점)</span></td>
+              <td class="py-3 px-3"><strong>[4점]</strong> 조작변인(음계 높이·건반 세기)과 통제변인(음속 343m/s·파형)을 모두 바르게 선택하고, 가설 3칸(커지고/작아질/같을)을 타당하게 작성함.</td>
+              <td class="py-3 px-3"><strong>[2.5점]</strong> 변인 선택 또는 가설 빈칸 중 일부(1~2개 항목)만 적절히 작성했으며, 진폭 변화에 따른 음표 위치 불변 예측이 미흡함.</td>
+              <td class="py-3 px-3"><strong>[1점]</strong> 변인 구분과 가설 작성이 대부분 누락되었거나 탐구 질문과 무관한 내용을 입력함.</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-3 font-bold text-center bg-slate-50">③ 데이터 측정<br><span class="text-indigo-600">(5점)</span></td>
+              <td class="py-3 px-3"><strong>[5점]</strong> 8음계(도~높은 도)의 진동수(Hz)와 파장(λ=343/f, m)을 모두 측정·기록하고, 세기 실험 결과(같다)를 정확히 체크함.</td>
+              <td class="py-3 px-3"><strong>[3점]</strong> 8음계 중 4~7개 음계만 기록했거나, 세기 실험 문항을 누락·오답 처리함.</td>
+              <td class="py-3 px-3"><strong>[1점]</strong> 기록된 음계가 3개 이하이거나 실험 데이터를 거의 수집하지 않음.</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-3 font-bold text-center bg-slate-50">④ 결론 도출<br><span class="text-indigo-600">(6점)</span></td>
+              <td class="py-3 px-3"><strong>[6점]</strong> ① 반비례 관계, ② 한 옥타브 위 진동수 2배·파장 1/2배 규칙, ③ 음표 위치 결정 요인(진동수와 파장)과 이유를 논리적으로 서술함.</td>
+              <td class="py-3 px-3"><strong>[4점]</strong> 결론 1·2의 수치와 관계는 바르게 선택했으나, 결론 3의 이유 서술이 단답형이거나 과학적 근거가 부족함.</td>
+              <td class="py-3 px-3"><strong>[2점]</strong> 결론 항목 중 1개만 바르게 작성했거나, 이유 서술 없이 선택형 빈칸만 일부 채움.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       교사용 학생 개별 루브릭 채점 모달
+       ===================================================================== -->
+  <div id="grading-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+        <div>
+          <h3 id="gmodal-title" class="text-base font-bold text-slate-900">학생 활동지 루브릭 채점</h3>
+          <p id="gmodal-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="applySuggestedScores()"
+            class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer">
+            자동 추천 점수 일괄 적용
+          </button>
+          <button type="button" onclick="closeGradingModal()"
+            class="px-2.5 py-1.5 rounded-lg text-slate-500 hover:bg-slate-200 text-xs font-bold cursor-pointer">
+            닫기 ✕
+          </button>
+        </div>
+      </div>
+
+      <div id="gmodal-body" class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm flex-1"></div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-bold text-slate-700">피드백 예시 문구:</span>
+            <button type="button" onclick="insertFeedbackPreset('high')" class="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold cursor-pointer">상 수준 피드백</button>
+            <button type="button" onclick="insertFeedbackPreset('mid')" class="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold cursor-pointer">중 수준 피드백</button>
+            <button type="button" onclick="insertFeedbackPreset('low')" class="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer">하 수준 피드백</button>
+          </div>
+          <div class="text-sm font-bold text-slate-900">
+            합계 점수: <span id="gmodal-total-score" class="text-lg font-mono-num text-indigo-600">0</span> <span class="text-xs text-slate-500">/ 20점</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="gmodal-feedback-input" type="text"
+            class="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500" />
+          <button type="button" onclick="saveStudentGrade()"
+            class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer">
+            채점 및 피드백 저장
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 루브릭 기준표 단독 인쇄용 영역 -->
+  <div id="print-standalone-area" class="print-only-standalone hidden p-8"></div>
+
+  <script>
+    /**
+     * =======================================================================
+     * 1. 상수 및 데이터 모델 (음속 v = 343 m/s, 8음계 기준)
+     * =======================================================================
+     */
+    const SOUND_SPEED = 343;
+    const NOTES = [
+      { id: 'C4', kor: '도',      stdFreq: 261.6, pos: '가온 도 (아래 덧줄)' },
+      { id: 'D4', kor: '레',      stdFreq: 293.7, pos: '첫째 줄 아래 칸' },
+      { id: 'E4', kor: '미',      stdFreq: 329.6, pos: '첫째 줄' },
+      { id: 'F4', kor: '파',      stdFreq: 349.2, pos: '첫째 칸' },
+      { id: 'G4', kor: '솔',      stdFreq: 392.0, pos: '둘째 줄' },
+      { id: 'A4', kor: '라',      stdFreq: 440.0, pos: '둘째 칸' },
+      { id: 'B4', kor: '시',      stdFreq: 493.9, pos: '셋째 줄' },
+      { id: 'C5', kor: '높은 도', stdFreq: 523.3, pos: '셋째 칸' }
+    ];
+
+    const RUBRIC_SPEC = [
+      {
+        id: 'd1',
+        title: '① 개념 이해',
+        max: 5,
+        levels: [
+          { label: '상 (5점)', score: 5, desc: '퀴즈 3문항 모두 정답(진폭, 진동수, 짧아진다)이며 파동 개념을 정확히 이해함.' },
+          { label: '중 (3점)', score: 3, desc: '퀴즈 2문항 정답이나 진동수-파장 반비례 또는 진폭 개념 중 1가지를 혼동함.' },
+          { label: '하 (1점)', score: 1, desc: '퀴즈 정답이 1문항 이하이거나 미응답함.' }
+        ]
+      },
+      {
+        id: 'd2',
+        title: '② 탐구 설계',
+        max: 4,
+        levels: [
+          { label: '상 (4점)', score: 4, desc: '조작변인·통제변인을 모두 바르게 선택하고 가설 3개 빈칸(커지고/작아질/같을)을 타당하게 작성함.' },
+          { label: '중 (2.5점)', score: 2.5, desc: '변인 선택 또는 가설 빈칸 중 일부만 적절히 작성했으며 음표 위치 불변 예측이 미흡함.' },
+          { label: '하 (1점)', score: 1, desc: '변인 구분과 가설 작성이 대부분 누락되거나 탐구 질문과 무관함.' }
+        ]
+      },
+      {
+        id: 'd3',
+        title: '③ 데이터 측정',
+        max: 5,
+        levels: [
+          { label: '상 (5점)', score: 5, desc: '8음계(도~높은 도)의 진동수와 파장을 모두 측정·기록하고 세기 실험 결과(같다)를 정확히 체크함.' },
+          { label: '중 (3점)', score: 3, desc: '8음계 중 4~7개 음계만 기록했거나 세기 실험 문항을 누락·오답 처리함.' },
+          { label: '하 (1점)', score: 1, desc: '기록된 음계가 3개 이하이거나 실험 데이터를 거의 수집하지 않음.' }
+        ]
+      },
+      {
+        id: 'd4',
+        title: '④ 결론 도출',
+        max: 6,
+        levels: [
+          { label: '상 (6점)', score: 6, desc: '반비례 관계, 한 옥타브 2배·1/2배 규칙, 음표 위치 결정 요인(진동수와 파장)과 이유를 논리적으로 서술함.' },
+          { label: '중 (4점)', score: 4, desc: '결론 1·2의 수치와 관계는 바르게 선택했으나 결론 3의 이유 서술이 단답형이거나 근거가 부족함.' },
+          { label: '하 (2점)', score: 2, desc: '결론 항목 중 1개만 바르게 작성했거나 이유 서술 없이 선택형 빈칸만 일부 채움.' }
+        ]
+      }
+    ];
+
+    const FEEDBACK_PRESETS = {
+      high: '진동수와 파장의 반비례 관계(λ = 343/f)와 한 옥타브의 2배·1/2배 규칙을 정확히 찾아냈습니다. 특히 소리의 세기(진폭)가 달라져도 진동수가 같아 오선지 음표 위치가 변하지 않는다는 과학적 이유를 명확하게 서술했습니다!',
+      mid: '계이름에 따른 파장 길이 변화는 잘 측정했습니다. 같은 음을 세게 낼 때 파동의 높이(진폭)만 커질 뿐 1초당 진동 횟수(진동수)는 그대로라는 점을 결론 3의 이유에 보완해 보세요.',
+      low: '오프라인 실험에서 도부터 높은 도까지 순서대로 진동수(Hz)를 측정해 기록표 8칸을 먼저 완성해 봅시다. 음이 높아질수록 파장(m) 숫자가 어떻게 변하는지 표를 보며 다시 확인해 보세요!'
+    };
+
+    const STORE_STUDENT = 'offline_wavelab_a4_student_v2';
+    const STORE_SUBS = 'offline_wavelab_a4_subs_v2';
+
+    function defaultStudentState() {
+      return {
+        teacherMode: false,
+        a4Mode: '1page', // '1page' | '2page'
+        grade: '',
+        classNum: '',
+        number: '',
+        studentName: '',
+        toolUsed: '아두이노 소리 센서 + 건반/악기',
+        quiz: { q1: '', q2: '', q3: '' },
+        design: {
+          manipPitch: false,
+          manipAmp: false,
+          ctrlSpeed: false,
+          ctrlWave: false,
+          hypoFreq: '',
+          hypoWave: '',
+          hypoPos: ''
+        },
+        measure: {
+          rows: {},
+          ampSoftHz: '',
+          ampLoudHz: '',
+          ampPosRadio: ''
+        },
+        conclusion: {
+          c1Wave: '',
+          c1Rel: '',
+          c2Fmult: '',
+          c2Wmult: '',
+          c3Factor: '',
+          c3Reason: ''
+        }
+      };
+    }
+
+    let state = defaultStudentState();
+    let submissions = [];
+    let activeModalKey = null;
+    let tempScores = { d1: null, d2: null, d3: null, d4: null };
+
+    function saveStudentState() {
+      try { localStorage.setItem(STORE_STUDENT, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function loadStudentState() {
+      try {
+        const raw = localStorage.getItem(STORE_STUDENT);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        const d = defaultStudentState();
+        state = {
+          ...d,
+          ...p,
+          quiz: { ...d.quiz, ...(p.quiz || {}) },
+          design: { ...d.design, ...(p.design || {}) },
+          measure: { ...d.measure, ...(p.measure || {}), rows: { ...(p.measure?.rows || {}) } },
+          conclusion: { ...d.conclusion, ...(p.conclusion || {}) }
+        };
+      } catch (e) {}
+    }
+
+    function loadSubmissions() {
+      try {
+        const raw = localStorage.getItem(STORE_SUBS);
+        submissions = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        submissions = [];
+      }
+      document.getElementById('badge-submission-count').textContent = String(submissions.length);
+    }
+
+    function saveSubmissions() {
+      try { localStorage.setItem(STORE_SUBS, JSON.stringify(submissions)); } catch (e) {}
+      document.getElementById('badge-submission-count').textContent = String(submissions.length);
+    }
+
+    function formatStudentId() {
+      const g = (state.grade || '').trim();
+      const c = (state.classNum || '').trim().padStart(2, '0');
+      const n = (state.number || '').trim().padStart(2, '0');
+      if (!g && !(state.classNum || '').trim() && !(state.number || '').trim()) return '미입력';
+      return `${g}${c}${n}`;
+    }
+
+    function updateSheet2Badge() {
+      const el = document.getElementById('sheet2-student-badge');
+      if (!el) return;
+      const g = state.grade || '_';
+      const c = state.classNum || '_';
+      const n = state.number || '_';
+      const name = state.studentName || '________';
+      el.textContent = `${g}학년 ${c}반 ${n}번 이름: ${name}`;
+    }
+
+    /**
+     * =======================================================================
+     * 2. A4 레이아웃 모드 전환 (1장 압축 보기 / 2쪽 표준 보기) 및 인쇄
+     * =======================================================================
+     */
+    function setA4LayoutMode(mode) {
+      state.a4Mode = mode;
+      saveStudentState();
+      applyA4LayoutUI();
+    }
+
+    function applyA4LayoutUI() {
+      const ws = document.getElementById('a4-workspace');
+      const btn1 = document.getElementById('btn-a4-1page');
+      const btn2 = document.getElementById('btn-a4-2page');
+      if (!ws) return;
+
+      if (state.a4Mode === '2page') {
+        ws.classList.remove('mode-1page');
+        ws.classList.add('mode-2page');
+        btn2.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer';
+        btn1.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        ws.classList.remove('mode-2page');
+        ws.classList.add('mode-1page');
+        btn1.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer';
+        btn2.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+      updateSheet2Badge();
+    }
+
+    function printA4Worksheet() {
+      document.body.classList.remove('printing-standalone');
+      window.print();
+    }
+
+    function printRubricOnly() {
+      const rubricHtml = document.getElementById('tpanel-rubric').innerHTML;
+      document.getElementById('print-standalone-area').innerHTML = `<div class="space-y-4">${rubricHtml}</div>`;
+      document.body.classList.add('printing-standalone');
+      window.print();
+      setTimeout(() => document.body.classList.remove('printing-standalone'), 500);
+    }
+
+    /**
+     * =======================================================================
+     * 3. 학생용 활동지 UI 렌더링 및 입력 바인딩
+     * =======================================================================
+     */
+    function selectQuiz(qNum, val) {
+      state.quiz[`q${qNum}`] = val;
+      saveStudentState();
+      renderQuizButtons();
+    }
+
+    function renderQuizButtons() {
+      const map = {
+        q1: [['q1-opt-amp', '진폭'], ['q1-opt-freq', '진동수']],
+        q2: [['q2-opt-freq', '진동수'], ['q2-opt-amp', '진폭']],
+        q3: [['q3-opt-short', '짧아진다'], ['q3-opt-long', '길어진다']]
+      };
+      [1, 2, 3].forEach(n => {
+        const key = `q${n}`;
+        const cur = state.quiz[key];
+        map[key].forEach(([btnId, optVal]) => {
+          const btn = document.getElementById(btnId);
+          if (!btn) return;
+          btn.className = (cur === optVal)
+            ? 'ws-quiz-btn rounded border border-indigo-600 bg-indigo-50 text-indigo-700 font-bold transition cursor-pointer'
+            : 'ws-quiz-btn rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer';
+        });
+      });
+    }
+
+    function toggleVarPill(key) {
+      state.design[key] = !state.design[key];
+      saveStudentState();
+      renderVarPills();
+    }
+
+    function renderVarPills() {
+      const list = [
+        ['var-manip-pitch', 'manipPitch'],
+        ['var-manip-amp', 'manipAmp'],
+        ['var-ctrl-speed', 'ctrlSpeed'],
+        ['var-ctrl-wave', 'ctrlWave']
+      ];
+      list.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = state.design[key]
+          ? 'px-2.5 py-0.5 rounded-full border border-indigo-600 bg-indigo-50 text-indigo-700 text-[10.5px] font-bold transition cursor-pointer'
+          : 'px-2.5 py-0.5 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-[10.5px] font-semibold transition cursor-pointer';
+      });
+    }
+
+    function renderMeasureTable() {
+      const tbody = document.getElementById('offline-measure-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = NOTES.map(n => {
+        const row = state.measure.rows[n.id] || { freq: '', lambda: '' };
+        return `
+          <tr>
+            <td class="font-bold text-slate-900">${n.kor} <span class="text-[10px] font-mono-num text-slate-400">(${n.id})</span></td>
+            <td>
+              <input type="number" step="0.1" value="${esc(row.freq)}" data-note-freq="${n.id}"
+                class="w-20 text-center font-mono-num font-bold text-indigo-700 bg-white border border-slate-300 rounded focus:outline-none focus:border-indigo-500" />
+            </td>
+            <td>
+              <input type="number" step="0.01" value="${esc(row.lambda)}" data-note-lambda="${n.id}"
+                class="w-20 text-center font-mono-num font-bold text-emerald-700 bg-white border border-slate-300 rounded focus:outline-none focus:border-indigo-500" />
+            </td>
+            <td class="text-slate-600">${n.pos}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-note-freq]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const nid = e.target.getAttribute('data-note-freq');
+          if (!state.measure.rows[nid]) state.measure.rows[nid] = { freq: '', lambda: '' };
+          state.measure.rows[nid].freq = e.target.value;
+          saveStudentState();
+        });
+      });
+
+      tbody.querySelectorAll('[data-note-lambda]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const nid = e.target.getAttribute('data-note-lambda');
+          if (!state.measure.rows[nid]) state.measure.rows[nid] = { freq: '', lambda: '' };
+          state.measure.rows[nid].lambda = e.target.value;
+          saveStudentState();
+        });
+      });
+    }
+
+    function autoCalcWavelengths() {
+      let count = 0;
+      NOTES.forEach(n => {
+        const row = state.measure.rows[n.id];
+        const f = parseFloat(row?.freq);
+        if (!isNaN(f) && f > 0) {
+          row.lambda = (SOUND_SPEED / f).toFixed(2);
+          count++;
+        }
+      });
+      if (count === 0) {
+        showToast('먼저 측정한 진동수(Hz) 숫자를 한 칸 이상 입력해주세요.', 'warn');
+        return;
+      }
+      saveStudentState();
+      renderMeasureTable();
+      showToast(`${count}개 음계의 파장(343 ÷ f)이 계산되었습니다.`);
+    }
+
+    /**
+     * =======================================================================
+     * 4. 자동 채점 분석 엔진 (루브릭 4영역 20점 만점 기준)
+     * =======================================================================
+     */
+    function analyzeRubricSuggestions(d) {
+      const q = d.quiz || {};
+      let qOk = 0;
+      if (q.q1 === '진폭') qOk++;
+      if (q.q2 === '진동수') qOk++;
+      if (q.q3 === '짧아진다') qOk++;
+      const d1 = (qOk === 3) ? 5 : (qOk === 2 ? 3 : 1);
+
+      const ds = d.design || {};
+      let vOk = 0;
+      if (ds.manipPitch) vOk++;
+      if (ds.manipAmp) vOk++;
+      if (ds.ctrlSpeed) vOk++;
+      if (ds.ctrlWave) vOk++;
+
+      let hOk = 0;
+      if (ds.hypoFreq === '커지고') hOk++;
+      if (ds.hypoWave === '작아질') hOk++;
+      if (ds.hypoPos === '같을') hOk++;
+
+      let d2 = 1;
+      if (vOk >= 3 && hOk === 3) d2 = 4;
+      else if (vOk >= 2 || hOk >= 1) d2 = 2.5;
+
+      const rows = d.measure?.rows || {};
+      let filledRows = 0;
+      NOTES.forEach(n => {
+        const r = rows[n.id];
+        if (r && String(r.freq || '').trim() !== '' && String(r.lambda || '').trim() !== '') {
+          filledRows++;
+        }
+      });
+      const ampOk = (d.measure?.ampPosRadio === '같다');
+      let d3 = 1;
+      if (filledRows === 8 && ampOk) d3 = 5;
+      else if (filledRows >= 4) d3 = 3;
+
+      const cc = d.conclusion || {};
+      const c1Ok = (cc.c1Wave === '짧아지며' && cc.c1Rel === '반비례');
+      const c2Ok = (String(cc.c2Fmult) === '2' && String(cc.c2Wmult) === '1/2');
+      const reason = String(cc.c3Reason || '').trim();
+      const hasReasonKeyword = reason.length >= 6 && (
+        reason.includes('진동수') || reason.includes('파장') || reason.includes('변하지') || reason.includes('일정') || reason.includes('같')
+      );
+      const c3Ok = (cc.c3Factor === '진동수와 파장' && hasReasonKeyword);
+
+      let d4 = 2;
+      if (c1Ok && c2Ok && c3Ok) d4 = 6;
+      else if ((c1Ok && c2Ok) || (c1Ok && cc.c3Factor === '진동수와 파장')) d4 = 4;
+
+      return { d1, d2, d3, d4 };
+    }
+
+    /**
+     * =======================================================================
+     * 5. 학생 제출 · JSON 백업 · 교사용 모드 전환
+     * =======================================================================
+     */
+    function buildSubmissionRecord() {
+      const sid = formatStudentId();
+      const sname = (state.studentName || '').trim() || '익명';
+      const nowStr = new Date().toLocaleString('ko-KR', {
+        month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+      return {
+        key: `${sid}_${sname}`,
+        studentId: sid,
+        studentName: sname,
+        submittedAt: nowStr,
+        scores: { d1: null, d2: null, d3: null, d4: null },
+        feedback: '',
+        data: JSON.parse(JSON.stringify(state))
+      };
+    }
+
+    function upsertSubmission(rec) {
+      const idx = submissions.findIndex(s => s.key === rec.key);
+      if (idx >= 0) {
+        rec.scores = submissions[idx].scores || rec.scores;
+        rec.feedback = submissions[idx].feedback || rec.feedback || '';
+        submissions[idx] = rec;
+      } else {
+        submissions.unshift(rec);
+      }
+      saveSubmissions();
+    }
+
+    function submitWorksheet() {
+      if (!state.studentName.trim()) {
+        showToast('활동지 우측 상단에 학년·반·번호와 이름을 먼저 입력해주세요.', 'warn');
+        document.getElementById('inp-student-name').focus();
+        return;
+      }
+      const rec = buildSubmissionRecord();
+      upsertSubmission(rec);
+      showToast(`✓ ${rec.studentId} ${rec.studentName} 학생의 활동지가 교사 채점함으로 제출되었습니다!`);
+    }
+
+    function exportStudentJson() {
+      const rec = buildSubmissionRecord();
+      const blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `소리파장활동지_${rec.studentId}_${rec.studentName}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('답안 파일(.json)이 저장되었습니다.');
+    }
+
+    function setTeacherMode(isTeacher) {
+      state.teacherMode = isTeacher;
+      saveStudentState();
+      applyModeUI();
+    }
+
+    function applyModeUI() {
+      const sView = document.getElementById('student-view');
+      const tView = document.getElementById('teacher-view');
+      const toolbarActions = document.getElementById('student-toolbar-actions');
+      const tabS = document.getElementById('tab-student-mode');
+      const tabT = document.getElementById('tab-teacher-mode');
+
+      if (state.teacherMode) {
+        sView.classList.add('hidden');
+        toolbarActions.classList.add('hidden');
+        tView.classList.remove('hidden');
+
+        tabT.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs flex items-center gap-1.5 transition cursor-pointer';
+        tabS.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+
+        loadSubmissions();
+        renderTeacherSubmissionsTable();
+      } else {
+        tView.classList.add('hidden');
+        sView.classList.remove('hidden');
+        toolbarActions.classList.remove('hidden');
+
+        tabS.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition cursor-pointer';
+        tabT.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition cursor-pointer';
+      }
+    }
+
+    function setTeacherTab(tabName) {
+      const isSub = (tabName === 'submissions');
+      document.getElementById('tpanel-submissions').classList.toggle('hidden', !isSub);
+      document.getElementById('tpanel-rubric').classList.toggle('hidden', isSub);
+
+      document.getElementById('ttab-submissions').className = isSub
+        ? 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition cursor-pointer'
+        : 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+
+      document.getElementById('ttab-rubric').className = !isSub
+        ? 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white transition cursor-pointer'
+        : 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+    }
+
+    function isGraded(sub) {
+      const sc = sub.scores || {};
+      return sc.d1 !== null && sc.d2 !== null && sc.d3 !== null && sc.d4 !== null;
+    }
+
+    function getTotalScore(sub) {
+      if (!isGraded(sub)) return null;
+      const sc = sub.scores;
+      return Number(sc.d1) + Number(sc.d2) + Number(sc.d3) + Number(sc.d4);
+    }
+
+    function renderTeacherSubmissionsTable() {
+      const tbody = document.getElementById('teacher-submissions-tbody');
+      if (!tbody) return;
+
+      document.getElementById('tstat-total').textContent = `${submissions.length}명`;
+
+      if (submissions.length === 0) {
+        document.getElementById('tstat-graded').textContent = '0 / 0명';
+        document.getElementById('tstat-avg').textContent = '0.0 / 20점';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-10 px-4 text-center text-slate-400 text-xs sm:text-sm">
+              제출된 학생 활동지가 없습니다. 상단의 [예시 답안 3명(상·중·하) 불러오기]를 눌러 루브릭 채점을 테스트해 보세요.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let gradedCount = 0;
+      let scoreSum = 0;
+
+      tbody.innerHTML = submissions.map(sub => {
+        const graded = isGraded(sub);
+        const tot = getTotalScore(sub);
+        if (graded) {
+          gradedCount++;
+          scoreSum += tot;
+        }
+        const sc = sub.scores || {};
+
+        return `
+          <tr onclick="openGradingModal('${esc(sub.key)}')" class="hover:bg-indigo-50/40 transition cursor-pointer">
+            <td class="py-3 px-4 font-mono-num font-semibold text-slate-700">${esc(sub.studentId)}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${esc(sub.studentName)}</td>
+            <td class="py-3 px-4 text-xs text-slate-500">${esc(sub.data?.toolUsed || '-')}</td>
+            <td class="py-3 px-3 text-center font-mono-num">${sc.d1 !== null ? sc.d1 : '-'}</td>
+            <td class="py-3 px-3 text-center font-mono-num">${sc.d2 !== null ? sc.d2 : '-'}</td>
+            <td class="py-3 px-3 text-center font-mono-num">${sc.d3 !== null ? sc.d3 : '-'}</td>
+            <td class="py-3 px-3 text-center font-mono-num">${sc.d4 !== null ? sc.d4 : '-'}</td>
+            <td class="py-3 px-3 text-center font-mono-num font-bold ${graded ? 'text-indigo-600' : 'text-slate-400'}">
+              ${graded ? tot + '점' : '미채점'}
+            </td>
+            <td class="py-3 px-4 text-center">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${graded ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                ${graded ? '채점완료' : '채점하기'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('tstat-graded').textContent = `${gradedCount} / ${submissions.length}명`;
+      document.getElementById('tstat-avg').textContent = gradedCount > 0
+        ? `${(scoreSum / gradedCount).toFixed(1)} / 20점`
+        : '0.0 / 20점';
+    }
+
+    function openGradingModal(key) {
+      const sub = submissions.find(s => s.key === key);
+      if (!sub) return;
+      activeModalKey = key;
+
+      const sug = analyzeRubricSuggestions(sub.data || {});
+      const existing = sub.scores || {};
+      tempScores = {
+        d1: existing.d1 !== null && existing.d1 !== undefined ? existing.d1 : sug.d1,
+        d2: existing.d2 !== null && existing.d2 !== undefined ? existing.d2 : sug.d2,
+        d3: existing.d3 !== null && existing.d3 !== undefined ? existing.d3 : sug.d3,
+        d4: existing.d4 !== null && existing.d4 !== undefined ? existing.d4 : sug.d4
+      };
+
+      document.getElementById('gmodal-title').textContent = `${sub.studentId} ${sub.studentName} — 루브릭 채점`;
+      document.getElementById('gmodal-subtitle').textContent = `제출시각: ${sub.submittedAt} · 사용 도구: ${sub.data?.toolUsed || '-'}`;
+      document.getElementById('gmodal-feedback-input').value = sub.feedback || '';
+
+      renderGradingModalBody(sub, sug);
+      updateModalTotalScore();
+      document.getElementById('grading-modal').classList.remove('hidden');
+    }
+
+    function renderGradingModalBody(sub, sug) {
+      const d = sub.data || {};
+      const q = d.quiz || {};
+      const ds = d.design || {};
+      const ms = d.measure || {};
+      const cc = d.conclusion || {};
+
+      const measureRows = NOTES.map(n => {
+        const r = (ms.rows || {})[n.id] || {};
+        return `
+          <tr>
+            <td class="py-1 px-2 font-bold">${n.kor}(${n.id})</td>
+            <td class="py-1 px-2 font-mono-num">${r.freq ? esc(r.freq) + ' Hz' : '-'}</td>
+            <td class="py-1 px-2 font-mono-num font-bold text-emerald-700">${r.lambda ? esc(r.lambda) + ' m' : '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const domainAnswers = {
+        d1: `
+          <div>• 1-1 소리가 커질 때 커지는 물리량: <strong>${esc(q.q1 || '미응답')}</strong> <span class="text-slate-400">(정답: 진폭)</span></div>
+          <div>• 1-2 소리의 높낮이 결정 물리량: <strong>${esc(q.q2 || '미응답')}</strong> <span class="text-slate-400">(정답: 진동수)</span></div>
+          <div>• 1-3 진동수 증가 시 파장의 길이: <strong>${esc(q.q3 || '미응답')}</strong> <span class="text-slate-400">(정답: 짧아진다)</span></div>
+        `,
+        d2: `
+          <div>• 조작변인: <strong>${ds.manipPitch ? '음계 높이 ' : ''}${ds.manipAmp ? '건반 세기' : ''}</strong> ${(!ds.manipPitch && !ds.manipAmp) ? '미선택' : ''}</div>
+          <div>• 통제변인: <strong>${ds.ctrlSpeed ? '음속 343m/s 고정 ' : ''}${ds.ctrlWave ? '파형(악기) 동일 유지' : ''}</strong> ${(!ds.ctrlSpeed && !ds.ctrlWave) ? '미선택' : ''}</div>
+          <div>• 가설: 진동수 <strong>[${esc(ds.hypoFreq || '-')}]</strong>, 파장 <strong>[${esc(ds.hypoWave || '-')}]</strong> / 음표 위치 <strong>[${esc(ds.hypoPos || '-')}]</strong></div>
+        `,
+        d3: `
+          <table class="w-full text-[11px] text-center border border-slate-200 bg-white rounded-lg overflow-hidden mb-1.5">
+            <thead class="bg-slate-100 font-bold"><tr><th class="py-1">계이름</th><th class="py-1">진동수</th><th class="py-1">파장</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">${measureRows}</tbody>
+          </table>
+          <div>• 세기 실험(라 A4): 약할 때 <strong>${esc(ms.ampSoftHz || '-')}Hz</strong> / 셀 때 <strong>${esc(ms.ampLoudHz || '-')}Hz</strong> → 위치: <strong>${esc(ms.ampPosRadio || '미선택')}</strong></div>
+        `,
+        d4: `
+          <div>• 4-1 관계: 파장 <strong>[${esc(cc.c1Wave || '-')}]</strong>, 서로 <strong>[${esc(cc.c1Rel || '-')}]</strong> 관계</div>
+          <div>• 4-2 한 옥타브: 진동수 <strong>[${esc(cc.c2Fmult || '-')}]</strong>배, 파장 <strong>[${esc(cc.c2Wmult || '-')}]</strong>배</div>
+          <div>• 4-3 결정 요인: <strong>[${esc(cc.c3Factor || '-')}]</strong> / 이유: <strong>${esc(cc.c3Reason || '(미작성)')}</strong></div>
+        `
+      };
+
+      const body = document.getElementById('gmodal-body');
+      body.innerHTML = RUBRIC_SPEC.map(spec => {
+        const curScore = tempScores[spec.id];
+        const sugScore = sug[spec.id];
+        const levelButtons = spec.levels.map(lv => {
+          const active = (Number(curScore) === Number(lv.score));
+          return `
+            <button type="button" onclick="pickDomainScore('${spec.id}', ${lv.score})"
+              class="p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                active
+                  ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }">
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-xs font-bold ${active ? 'text-indigo-700' : 'text-slate-800'}">${lv.label}</span>
+                ${Number(sugScore) === Number(lv.score) ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700">자동추천</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-600 leading-snug">${lv.desc}</p>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-900">${spec.title} <span class="text-xs text-slate-500">(배점 ${spec.max}점)</span></span>
+              <span class="text-xs font-mono-num font-bold text-indigo-600">부여 점수: ${curScore}점</span>
+            </div>
+
+            <div class="p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 space-y-1">
+              ${domainAnswers[spec.id]}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+              ${levelButtons}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function pickDomainScore(domainId, score) {
+      tempScores[domainId] = score;
+      const sub = submissions.find(s => s.key === activeModalKey);
+      if (sub) {
+        const sug = analyzeRubricSuggestions(sub.data || {});
+        renderGradingModalBody(sub, sug);
+      }
+      updateModalTotalScore();
+    }
+
+    function applySuggestedScores() {
+      const sub = submissions.find(s => s.key === activeModalKey);
+      if (!sub) return;
+      const sug = analyzeRubricSuggestions(sub.data || {});
+      tempScores = { d1: sug.d1, d2: sug.d2, d3: sug.d3, d4: sug.d4 };
+      renderGradingModalBody(sub, sug);
+      updateModalTotalScore();
+      showToast('자동 분석 추천 점수가 적용되었습니다.');
+    }
+
+    function updateModalTotalScore() {
+      const tot = Number(tempScores.d1 || 0) + Number(tempScores.d2 || 0) + Number(tempScores.d3 || 0) + Number(tempScores.d4 || 0);
+      document.getElementById('gmodal-total-score').textContent = String(tot);
+    }
+
+    function insertFeedbackPreset(levelKey) {
+      document.getElementById('gmodal-feedback-input').value = FEEDBACK_PRESETS[levelKey] || '';
+    }
+
+    function saveStudentGrade() {
+      if (!activeModalKey) return;
+      const sub = submissions.find(s => s.key === activeModalKey);
+      if (!sub) return;
+      sub.scores = { ...tempScores };
+      sub.feedback = document.getElementById('gmodal-feedback-input').value;
+      saveSubmissions();
+      renderTeacherSubmissionsTable();
+      closeGradingModal();
+      showToast(`${sub.studentId} ${sub.studentName} 학생의 루브릭 채점이 저장되었습니다.`);
+    }
+
+    function closeGradingModal() {
+      activeModalKey = null;
+      document.getElementById('grading-modal').classList.add('hidden');
+    }
+
+    function loadDemoSubmissions() {
+      const fullRows = {};
+      NOTES.forEach(n => {
+        fullRows[n.id] = {
+          freq: n.stdFreq.toFixed(1),
+          lambda: (SOUND_SPEED / n.stdFreq).toFixed(2)
+        };
+      });
+
+      const partialRows = {
+        C4: { freq: '262.0', lambda: '1.31' },
+        E4: { freq: '330.0', lambda: '1.04' },
+        G4: { freq: '392.0', lambda: '0.88' },
+        A4: { freq: '440.0', lambda: '0.78' },
+        C5: { freq: '523.0', lambda: '0.66' }
+      };
+
+      const demos = [
+        {
+          key: '10304_김서연',
+          studentId: '10304',
+          studentName: '김서연',
+          submittedAt: '12. 01. 12:15',
+          scores: { d1: 5, d2: 4, d3: 5, d4: 6 },
+          feedback: FEEDBACK_PRESETS.high,
+          data: {
+            toolUsed: '아두이노 소리 센서 + 건반/악기',
+            quiz: { q1: '진폭', q2: '진동수', q3: '짧아진다' },
+            design: { manipPitch: true, manipAmp: true, ctrlSpeed: true, ctrlWave: true, hypoFreq: '커지고', hypoWave: '작아질', hypoPos: '같을' },
+            measure: { rows: fullRows, ampSoftHz: '440.1', ampLoudHz: '440.0', ampPosRadio: '같다' },
+            conclusion: {
+              c1Wave: '짧아지며', c1Rel: '반비례',
+              c2Fmult: '2', c2Wmult: '1/2',
+              c3Factor: '진동수와 파장',
+              c3Reason: '건반을 세게 눌러도 진동수가 440Hz로 변하지 않고 일정하기 때문에 오선지 음표 위치가 같다.'
+            }
+          }
+        },
+        {
+          key: '10311_박준호',
+          studentId: '10311',
+          studentName: '박준호',
+          submittedAt: '12. 01. 12:18',
+          scores: { d1: null, d2: null, d3: null, d4: null },
+          feedback: '',
+          data: {
+            toolUsed: '스마트폰 주파수 측정 앱 + 악기',
+            quiz: { q1: '진폭', q2: '진동수', q3: '짧아진다' },
+            design: { manipPitch: true, manipAmp: false, ctrlSpeed: true, ctrlWave: true, hypoFreq: '커지고', hypoWave: '작아질', hypoPos: '같을' },
+            measure: { rows: partialRows, ampSoftHz: '439.5', ampLoudHz: '440.2', ampPosRadio: '같다' },
+            conclusion: {
+              c1Wave: '짧아지며', c1Rel: '반비례',
+              c2Fmult: '2', c2Wmult: '1/2',
+              c3Factor: '진동수와 파장',
+              c3Reason: '소리가 커져도 음 높이는 안 바뀐다.'
+            }
+          }
+        },
+        {
+          key: '10319_이지민',
+          studentId: '10319',
+          studentName: '이지민',
+          submittedAt: '12. 01. 12:22',
+          scores: { d1: null, d2: null, d3: null, d4: null },
+          feedback: '',
+          data: {
+            toolUsed: '가상실험실 + 오프라인 실측 병행',
+            quiz: { q1: '진폭', q2: '진동수', q3: '길어진다' },
+            design: { manipPitch: true, manipAmp: false, ctrlSpeed: true, ctrlWave: false, hypoFreq: '커지고', hypoWave: '길어질', hypoPos: '달라질' },
+            measure: { rows: { C4: fullRows.C4, G4: fullRows.G4, C5: fullRows.C5 }, ampSoftHz: '440.0', ampLoudHz: '440.0', ampPosRadio: '달라진다' },
+            conclusion: {
+              c1Wave: '짧아지며', c1Rel: '반비례',
+              c2Fmult: '2', c2Wmult: '2',
+              c3Factor: '소리의 크기',
+              c3Reason: ''
+            }
+          }
+        }
+      ];
+
+      demos.forEach(d => upsertSubmission(d));
+      renderTeacherSubmissionsTable();
+      showToast('예시 학생 답안 3명(상·중·하)이 추가되었습니다.');
+    }
+
+    function exportGradesCsv() {
+      if (submissions.length === 0) {
+        showToast('내보낼 제출 데이터가 없습니다.', 'warn');
+        return;
+      }
+      const headers = [
+        '학번', '이름', '제출시각', '실험도구',
+        '①개념이해(5)', '②탐구설계(4)', '③데이터측정(5)', '④결론도출(6)', '총점(20)',
+        '도_파장(m)', '솔_파장(m)', '라_파장(m)', '높은도_파장(m)',
+        '결론1_관계', '결론2_배수', '결론3_요인', '결론3_이유', '교사피드백'
+      ];
+      const escCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+      const rows = submissions.map(s => {
+        const sc = s.scores || {};
+        const tot = getTotalScore(s);
+        const r = s.data?.measure?.rows || {};
+        const c = s.data?.conclusion || {};
+        return [
+          s.studentId, s.studentName, s.submittedAt, s.data?.toolUsed || '',
+          sc.d1 ?? '', sc.d2 ?? '', sc.d3 ?? '', sc.d4 ?? '', tot ?? '미채점',
+          r.C4?.lambda ?? '', r.G4?.lambda ?? '', r.A4?.lambda ?? '', r.C5?.lambda ?? '',
+          c.c1Rel ?? '', `${c.c2Fmult || ''}배 / ${c.c2Wmult || ''}배`, c.c3Factor ?? '', c.c3Reason ?? '',
+          s.feedback ?? ''
+        ].map(escCsv).join(',');
+      });
+
+      const csv = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `소리파장실험_루브릭성적표_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('루브릭 성적표 엑셀(CSV) 파일이 저장되었습니다.');
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all ${
+        type === 'warn' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-white'
+      }`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2700);
+    }
+
+    /**
+     * =======================================================================
+     * 6. 초기화
+     * =======================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStudentState();
+      loadSubmissions();
+
+      window.addEventListener('storage', e => {
+        if (e.key === STORE_SUBS) {
+          loadSubmissions();
+          if (state.teacherMode) renderTeacherSubmissionsTable();
+        }
+      });
+
+      // 학년/반/번호/이름 및 도구 바인딩
+      const gradeEl = document.getElementById('inp-grade');
+      const classEl = document.getElementById('inp-class');
+      const numEl = document.getElementById('inp-number');
+      const nameEl = document.getElementById('inp-student-name');
+      const toolEl = document.getElementById('inp-tool-used');
+
+      gradeEl.value = state.grade;
+      classEl.value = state.classNum;
+      numEl.value = state.number;
+      nameEl.value = state.studentName;
+      toolEl.value = state.toolUsed;
+
+      gradeEl.addEventListener('input', e => { state.grade = e.target.value; saveStudentState(); updateSheet2Badge(); });
+      classEl.addEventListener('input', e => { state.classNum = e.target.value; saveStudentState(); updateSheet2Badge(); });
+      numEl.addEventListener('input', e => { state.number = e.target.value; saveStudentState(); updateSheet2Badge(); });
+      nameEl.addEventListener('input', e => { state.studentName = e.target.value; saveStudentState(); updateSheet2Badge(); });
+      toolEl.addEventListener('change', e => { state.toolUsed = e.target.value; saveStudentState(); });
+
+      // 1단계 퀴즈
+      renderQuizButtons();
+
+      // 2단계 변인 및 가설 드롭다운
+      renderVarPills();
+      const bindSelect = (elId, sec, key) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.value = state[sec][key] || '';
+        el.addEventListener('change', e => {
+          state[sec][key] = e.target.value;
+          saveStudentState();
+        });
+      };
+      bindSelect('sel-hypo-freq', 'design', 'hypoFreq');
+      bindSelect('sel-hypo-wave', 'design', 'hypoWave');
+      bindSelect('sel-hypo-pos', 'design', 'hypoPos');
+
+      // 3단계 측정표 및 세기 실험
+      renderMeasureTable();
+      const softEl = document.getElementById('inp-amp-soft-hz');
+      const loudEl = document.getElementById('inp-amp-loud-hz');
+      softEl.value = state.measure.ampSoftHz;
+      loudEl.value = state.measure.ampLoudHz;
+      softEl.addEventListener('input', e => { state.measure.ampSoftHz = e.target.value; saveStudentState(); });
+      loudEl.addEventListener('input', e => { state.measure.ampLoudHz = e.target.value; saveStudentState(); });
+
+      document.querySelectorAll('input[name="amp-pos-radio"]').forEach(r => {
+        r.checked = (r.value === state.measure.ampPosRadio);
+        r.addEventListener('change', e => { state.measure.ampPosRadio = e.target.value; saveStudentState(); });
+      });
+
+      // 4단계 결론 도출
+      bindSelect('sel-c1-wave', 'conclusion', 'c1Wave');
+      bindSelect('sel-c1-rel', 'conclusion', 'c1Rel');
+      bindSelect('sel-c2-fmult', 'conclusion', 'c2Fmult');
+      bindSelect('sel-c2-wmult', 'conclusion', 'c2Wmult');
+      bindSelect('sel-c3-factor', 'conclusion', 'c3Factor');
+
+      const reasonEl = document.getElementById('inp-c3-reason');
+      reasonEl.value = state.conclusion.c3Reason;
+      reasonEl.addEventListener('input', e => { state.conclusion.c3Reason = e.target.value; saveStudentState(); });
+
+      // 교사용 다중 JSON 업로드
+      document.getElementById('inp-teacher-json').addEventListener('change', e => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const parsed = JSON.parse(ev.target.result);
+              if (parsed && parsed.studentName && parsed.data) {
+                parsed.key = `${parsed.studentId || '미입력'}_${parsed.studentName}`;
+                if (!parsed.scores) parsed.scores = { d1: null, d2: null, d3: null, d4: null };
+                upsertSubmission(parsed);
+                renderTeacherSubmissionsTable();
+                showToast('학생 답안 파일이 추가되었습니다.');
+              }
+            } catch (err) {}
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+        e.target.value = '';
+      });
+
+      applyA4LayoutUI();
+      applyModeUI();
+    });
+  </script>
+</body>
+</html>
